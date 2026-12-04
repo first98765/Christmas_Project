@@ -1,0 +1,17 @@
+[Unit]
+Description=Christmas Station Docker Backend
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/home/pi/christmas_station
+ExecStart=/bin/bash /home/pi/christmas_station/scripts/start.sh
+ExecStop=/bin/bash /home/pi/christmas_station/scripts/stop.sh
+TimeoutStartSec=300
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

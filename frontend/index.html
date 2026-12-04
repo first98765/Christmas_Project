@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Christmas Station</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/animations.css">
+  <link rel="stylesheet" href="/css/game.css">
+</head>
+<body>
+  <main id="kiosk" class="kiosk" aria-live="polite">
+    <div class="scene-background" aria-hidden="true"></div>
+    <div class="scene-background" aria-hidden="true"></div>
+    <canvas id="snow-canvas" aria-hidden="true"></canvas>
+    <section id="screen" class="screen"></section>
+    <canvas id="wildlife-canvas" hidden aria-hidden="true"></canvas>
+    <aside id="santa-popup" class="santa-popup" hidden aria-hidden="true" aria-label="Santa greeting">
+      <div class="santa-popup-card">
+        <canvas id="santa-art" aria-hidden="true"></canvas>
+        <div class="santa-copy">
+          <span class="santa-kicker">A CHRISTMAS WELCOME</span>
+          <h2>HO HO HO!</h2>
+          <p>Merry Christmas, friend!</p>
+          <p>Welcome to Christmas Station.</p>
+          <button id="santa-start" class="santa-start" type="button">RAISE YOUR HAND TO PLAY</button>
+        </div>
+        <button id="santa-dismiss" class="santa-dismiss" type="button" aria-label="Dismiss Santa greeting">×</button>
+        <span class="santa-sparkle" aria-hidden="true">✦</span>
+      </div>
+    </aside>
+    <aside id="camera-warning" class="camera-warning" hidden></aside>
+    <button id="camera-control" class="camera-control" type="button" hidden>Enable Mac camera</button>
+    <aside id="camera-monitor" class="camera-monitor" aria-label="Local camera monitor" hidden>
+      <div class="camera-monitor-header">
+        <strong>LOCAL CAMERA</strong>
+        <span id="camera-direction">WAITING</span>
+      </div>
+      <div class="camera-preview">
+        <video id="camera-preview" autoplay muted playsinline aria-hidden="true"></video>
+        <canvas id="camera-detection-overlay" aria-hidden="true"></canvas>
+        <span id="camera-preview-marker" class="camera-preview-marker" hidden></span>
+      </div>
+      <div class="camera-position-labels"><span>LEFT</span><span>CENTER</span><span>RIGHT</span></div>
+      <div class="camera-position-track">
+        <span id="camera-position-marker" class="camera-position-marker" hidden></span>
+      </div>
+      <p id="camera-position-readout">Move in view to see the detected position.</p>
+    </aside>
+  </main>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

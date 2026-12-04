@@ -1,0 +1,3 @@
+@keyframes pulse { 50% { transform: scale(1.06); } }
+.menu-item.selected { animation: pulse 1.2s ease-in-out infinite; }
+.snow-village { font-size: clamp(80px, 16vh, 170px); filter: drop-shadow(0 14px 16px rgba(0,0,0,.35)); }

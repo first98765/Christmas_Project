@@ -1,0 +1,25 @@
+services:
+  christmas-backend:
+    build:
+      context: .
+      args:
+        INSTALL_CAMERA: ${INSTALL_CAMERA:-0}
+    container_name: christmas-backend
+    restart: unless-stopped
+    environment:
+      MODE: ${MODE:-mock}
+      CAMERA_DEVICE: ${CAMERA_DEVICE:-/dev/video0}
+      PORT: 5000
+      DATABASE_PATH: /app/data/christmas.db
+    ports:
+      - "${HOST_BIND:-127.0.0.1}:5000:5000"
+    volumes:
+      - ./data:/app/data
+    privileged: false
+    network_mode: bridge
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 15s

@@ -1,0 +1,22 @@
+# Acceptance Criteria
+
+- [ ] Raspberry Pi boots and starts system automatically — Not yet tested
+- [ ] Chromium opens in kiosk mode — Not yet tested
+- [ ] Interface renders in portrait — Not yet tested
+- [ ] Snow animation operates continuously — Development implementation
+- [ ] USB webcam detects a visitor and shows Santa — Webcam not connected; not yet tested
+- [ ] Snow returns after no detected body/activity — Not yet tested with webcam
+- [ ] Body position navigates and confirms menu options — Not yet tested with webcam
+- [ ] Body position moves the game basket — Not yet tested with webcam
+- [ ] No camera frames are stored or transmitted — Implemented local-only processing
+- [ ] Game runs start to finish — Mock/development test pending
+- [ ] Scoring is correct — Development implementation
+- [ ] Scores persist in SQLite — Development test pending
+- [ ] Top 10 sorting is correct — Development implementation
+- [ ] Souvenir card displays correct information — Development implementation
+- [ ] Camera motion does not interrupt gameplay — Implemented in state machine
+- [ ] Offline operation works — Development implementation
+- [ ] Chromium restarts after crash — Service configuration only
+- [ ] Backend restarts after crash — Docker/systemd configuration only
+- [ ] Database survives reboot — SQLite on Docker volume
+- [ ] 24-hour stability — Not yet tested
