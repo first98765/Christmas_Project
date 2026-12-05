@@ -1,23 +1,30 @@
-# Development Plan
+# Development and Validation Plan
 
-## Completed Foundation
+## Current Implementation
 
-1. Dockerized Flask backend and offline frontend.
-2. USB camera motion-tracking adapter with mock mode.
-3. State management and SSE event stream.
-4. SQLite players and scores.
-5. Body-position navigation and Canvas game controls.
-6. RPi Docker and labwc kiosk startup configuration.
+- Flask backend and locally served frontend run in Docker.
+- Mock, Browser, and Raspberry Pi Camera modes are available.
+- Browser Mode runs bundled MediaPipe face/hand models locally.
+- Camera Mode uses OpenCV DNN face/palm models and a configurable V4L2 device.
+- State changes and camera interaction events are distributed through SSE.
+- The home scene includes snow, animated wildlife, and an independent Santa
+  overlay.
+- The Catch Santa's Gift game submits a session-bound score to local SQLite.
+- Raspberry Pi startup is configured with systemd and a labwc kiosk service.
 
-## Camera Validation
+## Remaining Validation
 
-- Connect a USB UVC camera and identify its `/dev/videoN` device.
-- Run the camera test script.
-- Verify wake-on-motion, body-position control, dwell selection, and standby.
-- Confirm camera frames are never saved or transmitted.
+1. Connect the intended USB webcam to the target Raspberry Pi and verify
+   `/dev/videoN`, camera health, detection, and disconnect/reconnect recovery.
+2. Test raised-hand entry and five-second confirmation under expected lighting,
+   distance, portrait orientation, and visitor positions.
+3. Measure CPU, memory, and frame rate on the Raspberry Pi 3. Reduce processing
+   load if the kiosk animation becomes unstable.
+4. Run automated tests and targeted game-score cases on the current checkout.
+5. Test a clean boot, service recovery, SQLite persistence, and an extended
+   operating session.
+6. Investigate the bundled MediaPipe logger before making a zero-outbound-
+   network claim for Browser Mode; confirm whether it runs and what it sends.
 
-## Exhibition Validation
-
-- Test continuous operation and lighting changes.
-- Monitor Raspberry Pi 3 CPU/RAM at configured 320×240, 5 FPS.
-- Test database persistence and browser/backend recovery.
+Camera testing should be done locally on the intended device. Do not collect or
+retain camera footage as part of the validation plan.

@@ -1,23 +1,50 @@
 # Local Face and Hand Detection
 
-The kiosk detects faces and raised hands locally. Video frames are not sent to
-the backend or stored.
+The kiosk has two local camera pipelines. Neither performs face recognition or
+identifies people.
 
-- Browser camera mode uses MediaPipe Tasks Vision for face detection and hand
-  landmarks. The runtime and model files are bundled under `frontend/vendor`
-  and `frontend/models`, so inference does not require an external service.
-- Raspberry Pi camera mode uses OpenCV DNN with YuNet face detection and the
-  MediaPipe palm detector. Model files and their upstream licenses are under
-  `backend/models`.
-- Both pipelines improve low-light contrast before detection. Face center
-  drives left/center/right selection; a detected hand above the face triggers
-  the five-second confirmation.
+## Browser Mode
 
-These are feature detectors, not face recognition: they do not identify or
-track a person's identity. Very low light, strong backlighting, occlusion, or a
-small face far from the camera can still prevent detection.
+- `frontend/js/browser-camera.js` obtains a webcam stream without audio.
+- Frames are cropped/mirrored and processed at 320×240 every 200 ms.
+- Bundled MediaPipe Tasks Vision models detect faces and hand landmarks using
+  the CPU delegate.
+- Model and WASM files are served locally from `frontend/models` and
+  `frontend/vendor/mediapipe`.
+- The frontend sends normalized position, motion, and raised/lowered events to
+  the local backend. It does not send frame bytes.
+
+## Raspberry Pi Camera Mode
+
+- `backend/hardware/camera.py` captures a configured V4L2 device.
+- Frames are mirrored and resized to 320×240, then contrast enhanced.
+- OpenCV FaceDetectorYN uses the bundled YuNet model; OpenCV DNN runs the
+  bundled MediaPipe palm detector.
+- Processing is configured for 5 FPS by default.
+- Face position and hand state are published as events; frames are discarded.
+
+On standby, a detected raised hand opens the menu. In the menu and results, a
+raised hand held above the face for five seconds confirms a preselected option.
+Face position selects the left, center, or right screen region. See
+[Camera Setup](./CAMERA_SETUP.md) for user flow and diagnostics.
+
+Low light, backlighting, occlusion, or a small/distant face can reduce
+detection reliability. Raspberry Pi 3 camera accuracy and CPU/memory usage
+have not yet been measured with the target webcam.
+
+## Privacy and Runtime Notes
+
+The project code does not write or send camera frames. Browser Mode sends
+position/motion/gesture metadata to the local Flask backend, not images.
+
+The bundled MediaPipe runtime contains code for sending logs to
+`https://odml.pa.googleapis.com/v1/log`. Whether this logging code is invoked
+by the configured detectors and what its payload contains have not been
+verified. Consequently, strict no-outbound-network behavior has not been
+certified for Browser Mode. This logging code is separate from face/hand
+inference.
 
 The bundled MediaPipe Tasks Vision runtime is Apache-2.0 licensed; its
 `LICENSE` and `NOTICE` are included beside the runtime. YuNet is MIT licensed
-and the palm detector is Apache-2.0 licensed; the upstream license texts are
-included in `backend/models`.
+and the palm detector is Apache-2.0 licensed; license files are in
+`backend/models`.

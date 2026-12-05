@@ -1,102 +1,163 @@
 # Christmas Station
 
-Offline Christmas kiosk for Raspberry Pi 3. Visitor detection and user input use
-one USB UVC webcam; the project no longer uses PIR, DHT22, or physical buttons.
+Christmas Station is a locally operated, camera-controlled Christmas kiosk
+designed for Raspberry Pi 3 and development on a Mac or PC. A Flask backend
+serves the web interface from Docker. Camera inference, game state, and scores
+are processed or stored on the local device. Browser Mode's bundled MediaPipe
+runtime includes an unverified logging endpoint; see the network limitation
+below before treating that mode as strictly offline.
 
-## What It Does
+For camera-based interaction, a USB UVC webcam is the only required physical
+input. Keyboard controls are available for development.
 
-- Displays animated snow in standby.
-- Detects a visitor locally and shows Santa in a temporary animated popup
-  without replacing the standby screen.
-- Returns to snow after 15 seconds without detected visitor activity.
-- Uses the visitor's horizontal body position to select menu actions and move
-  the game basket.
-- Uses left/center/right movement to preselect and a five-second raised-hand hold
-  to confirm menu/result choices.
-- Lets visitors raise a hand to open the main menu directly; Santa's welcome is
-  optional and never blocks navigation.
-- Shows original animated woodland characters following horizontal face
-  movement on the standby screen, with gentle wandering when tracking is absent.
-- Rotates through ten supplied Christmas scenes every 30 seconds while idle;
-  the image stays still during the game and menus.
-- Stores game scores in a local SQLite database.
-- Processes camera frames in memory on the Pi or locally in the Mac test
-  browser. It does not record, upload, or stream them.
+## Visitor Experience
 
-Camera processing is local. The Pi uses OpenCV DNN face and palm models at
-320×240; the Mac browser test uses local MediaPipe face and hand models.
-Contrast enhancement helps in uneven lighting. Face position drives
-navigation; a detected hand above the face confirms a selection. The models
-detect features only and do not identify people. See
-[Local Face and Hand Detection](./docs/OBJECT_DETECTION.md) for model details.
+- The standby screen shows a snowy Christmas scene, falling snow, and animated
+  woodland characters.
+- Background scenes rotate locally. The animals follow detected horizontal
+  movement when available and wander gently as a fallback.
+- Visitor movement can show an animated Santa popup over the home scene. The
+  popup does not replace the scene or block navigation.
+- Raising a hand on the home screen opens the main menu immediately.
+- In the menu and results, horizontal position preselects an option; holding a
+  raised hand for five seconds confirms it.
+- The Canvas wildlife scene currently draws a rabbit, deer, fox, and squirrel;
+  other animal types are not currently rendered.
+- Catch Santa's Gift is a 30-second Canvas game. Horizontal body position moves
+  the basket. Normal, special, and bonus gifts are worth 10, 30, and 50 points.
+- Results and the top-ten leaderboard use scores stored in local SQLite.
 
-## Development on a PC
+The live score and final result use one game session. Duplicate renders from
+the server event stream and API response are ignored so a second game instance
+cannot submit a competing score.
 
-```bash
-cp .env.example .env
-docker compose up --build
-```
+## Camera Modes
 
-Open `http://127.0.0.1:5000`. Mock mode runs without a camera and retains
-keyboard controls for development (Enter/A, Left/B, Right/C, Escape/D).
+Set `MODE` in `.env`:
 
-### Test with a Mac camera
+| Mode | Camera processing | Use |
+|---|---|---|
+| `mock` | None | Development without a camera; keyboard fallback is available. |
+| `browser` | Browser runs bundled MediaPipe face and hand models locally. | Mac/PC webcam testing. |
+| `camera` | Backend runs local OpenCV DNN face and palm models at 320×240, configured for 5 FPS. | Raspberry Pi with a USB UVC webcam. |
 
-Set `MODE=browser` in `.env`, then rebuild and start the app:
+Both camera paths process frames locally and discard them. Browser mode sends
+only normalized position, motion, and hand-raised events to the backend; video
+frames are not uploaded or stored. The models detect faces and hands but do not
+identify people. See [Local Face and Hand Detection](./docs/OBJECT_DETECTION.md)
+for model details.
 
-```bash
-docker compose up -d --build
-```
+### Configuration Note
 
-Open `http://127.0.0.1:5000` and click **Enable Mac Camera**. Allow camera
-access when the browser asks. The browser processes frames locally and sends
-only motion, position, and raised/lowered signals to the backend; video is
-never sent or stored. A small preview and left/center/right indicator help
-verify face tracking; face and hand boxes are drawn locally. Move or tap to
-preselect, then raise one hand above your head and hold it for five seconds to
-confirm. Click
-**Stop Mac Camera** to end capture. Return `MODE` to `mock` when finished.
+The Compose file currently passes `MODE` and `CAMERA_DEVICE` from `.env`.
+`HOST_BIND` controls the host bind address, and `INSTALL_CAMERA` is a build
+argument. The sample also lists `CAMERA_FPS`, `INACTIVITY_TIMEOUT`,
+`GIFT_GAME_DURATION`, `PORT`, `DATABASE_PATH`, and `LOG_LEVEL`, but Compose
+does not pass those values through as overrides: the container uses its fixed
+port/database settings and backend defaults (5 FPS, 15 seconds, 30 seconds,
+and INFO logging).
+
+## Run on a Mac or PC
+
+1. Create a local environment file if one does not already exist:
+
+   ```bash
+   test -f .env || cp .env.example .env
+   ```
+
+2. Set `MODE=mock` for keyboard-only development, or `MODE=browser` to test a
+   webcam.
+3. Build and start the app:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+4. Open [http://127.0.0.1:5000](http://127.0.0.1:5000).
+
+In browser mode, click **Enable Mac Camera** and grant camera permission.
+Click **Stop Mac Camera** when finished. To stop the service, run
+`docker compose down`.
+
+The project code uses local assets and local inference, but the bundled
+MediaPipe runtime contains code for sending logs to a Google endpoint. Whether
+that code runs in this configuration, or what its payload contains, has not
+been verified. A strict no-outbound-network guarantee for browser mode is
+therefore not established.
+
+### Keyboard Fallback
+
+| Key | Action |
+|---|---|
+| `Enter` / `A` | Start, select, or resume |
+| `Left` / `B` | Move left / previous option |
+| `Right` / `C` | Move right / next option |
+| `Escape` / `D` | Pause or return, depending on the screen |
 
 ## Raspberry Pi Setup
 
-1. Connect a USB UVC webcam to the Pi. Confirm its device with
-   `v4l2-ctl --list-devices`; configure `CAMERA_DEVICE` if it is not `/dev/video0`.
+1. Connect a USB UVC webcam and identify it with `v4l2-ctl --list-devices`.
 2. Copy the project to `/home/pi/christmas_station`.
-3. Run `./scripts/install-rpi.sh`. It installs Docker, Compose, Chromium, and
-   camera tools, configures camera mode, and sets up the backend and labwc kiosk.
-4. Reboot or restart the backend service after connecting a camera:
-   `sudo systemctl restart christmas-backend.service`.
-5. Check backend with `curl http://127.0.0.1:5000/api/health` and kiosk with
-   `systemctl --user status christmas-kiosk.service` from the Pi desktop.
+3. Set `MODE=camera` and, if needed, set `CAMERA_DEVICE` in `.env`.
+4. Run `./scripts/install-rpi.sh`. It installs Docker, Compose, Chromium, and
+   camera tools and configures the backend and kiosk services.
+5. Reboot after installation. If you connect the camera later, restart the
+   backend so Docker can map its device:
 
-If no camera is connected during startup, the backend still runs and reports
-`camera: "unavailable"`. Connect the webcam and restart the backend so Docker can
-map the video device and build the OpenCV image.
+   ```bash
+   sudo systemctl restart christmas-backend.service
+   ```
 
-## Camera Test
+Check the backend with `curl http://127.0.0.1:5000/api/health` and the kiosk
+with `systemctl --user status christmas-kiosk.service` from the Pi desktop.
+
+Raspberry Pi OS, Docker, and kiosk startup have been set up previously, but
+camera tracking and performance still need verification with the actual webcam
+on the target Pi.
+
+## Development Checks
+
+With the project's Python dependencies installed, run the backend tests from
+the project root:
+
+```bash
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests
+```
+
+For camera diagnostics on a running camera-mode container:
 
 ```bash
 docker compose exec christmas-backend python /app/scripts/test_camera.py
 ```
 
-Run after starting in camera mode. The test captures one frame in memory and
-does not save it.
+The diagnostic captures a frame in memory and does not save it.
 
-## Database and Backup
+## Data, Backups, and Troubleshooting
 
-- Database: `data/christmas.db`
-- Backup: `./scripts/backup.sh`
-- API backup: `POST /api/backup`
+- SQLite database: `data/christmas.db`
+- Create a local backup: `./scripts/backup.sh`
+- Health check: `curl http://127.0.0.1:5000/api/health`
+- Container logs: `docker compose logs --tail=100`
+- Camera devices: `v4l2-ctl --list-devices` and `ls -l /dev/video*`
+- Pi backend logs: `journalctl -u christmas-backend.service`
+- Pi kiosk logs: `journalctl --user -u christmas-kiosk.service`
 
-## Troubleshooting
+If the camera is absent at startup, the backend can still run, but health
+reports it as unavailable. Connect the webcam and restart the backend. If the
+page is blank, check the kiosk service and backend health endpoint.
 
-- Check device names: `v4l2-ctl --list-devices` and `ls -l /dev/video*`.
-- Check health: `curl http://127.0.0.1:5000/api/health`.
-- Camera should report `"ready"` when the container can open the selected device.
-- Review logs with `docker compose logs --tail=100` and
-  `journalctl -u christmas-backend.service`.
-- If the page is blank, check `systemctl --user status christmas-kiosk.service`
-  and `journalctl --user -u christmas-kiosk.service`.
+## Project Layout
 
-See [Camera Setup](./docs/CAMERA_SETUP.md) for privacy, device access, and
-interaction details.
+```text
+backend/       Flask API, app state, camera, score service, SQLite
+frontend/      Kiosk UI, Canvas scenes/game, camera pipeline, local assets/models
+tests/         Backend and camera unit tests
+scripts/       Raspberry Pi setup, start/stop, camera test, backup
+systemd/       Backend and kiosk service definitions
+docs/          Architecture, camera setup, folder structure, test notes
+data/          Local SQLite database and backups
+```
+
+See [Camera Setup](./docs/CAMERA_SETUP.md), [Architecture](./docs/ARCHITECTURE.md),
+and [Test Report](./docs/TEST_REPORT.md) for more details.

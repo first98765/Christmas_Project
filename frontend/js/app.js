@@ -47,6 +47,7 @@ let appMode = "mock";
 let cameraStatus = "mock";
 let menuIndex = 0;
 let game = null;
+let gameHudTimer = null;
 let gameSession = null;
 let playerName = "PLAYER";
 let result = null;
@@ -73,6 +74,7 @@ function activity() {
 
 function render() {
   if (backendState !== "STANDBY") dismissSantaGreeting(true);
+  if (backendState !== "PLAYING") stopGame();
   wildlife.setActive(backendState === "STANDBY");
   if (backendState !== "STANDBY") stopBackgroundRotation();
   if (backendState === "STANDBY") renderStandby();
@@ -97,6 +99,12 @@ function startBackgroundRotation() {
   if (backgroundRotationTimer !== null) return;
   rotateBackground();
   backgroundRotationTimer = setInterval(rotateBackground, BACKGROUND_ROTATION_MS);
+}
+
+function stopGame() {
+  game?.stop();
+  if (gameHudTimer !== null) clearInterval(gameHudTimer);
+  gameHudTimer = null;
 }
 
 function stopBackgroundRotation() {
@@ -213,8 +221,11 @@ function chooseMenu(index) {
 async function transition(to) {
   try {
     const response = await api("/api/state/transition", { method: "POST", body: JSON.stringify({ to }) });
-    backendState = response.state.state;
-    render();
+    const nextState = response.state.state;
+    if (backendState !== nextState) {
+      backendState = nextState;
+      render();
+    }
   } catch (error) {
     console.warn(error);
   }
@@ -224,8 +235,10 @@ async function startGame() {
   try {
     const response = await api("/api/game/start", { method: "POST", body: "{}" });
     gameSession = response.session_key;
-    backendState = "PLAYING";
-    render();
+    if (backendState !== "PLAYING") {
+      backendState = "PLAYING";
+      render();
+    }
   } catch (error) {
     console.warn(error);
   }
@@ -240,18 +253,41 @@ function renderGame() {
       </div>
       <canvas id="game-canvas" aria-label="Catch Santa's Gift game"></canvas>
     </div>`;
+  stopGame();
   const canvas = document.querySelector("#game-canvas");
-  game = new CatchSantaGift(canvas, finishGame);
-  game.start();
+  const activeGame = new CatchSantaGift(canvas, finishGame, syncGameScore);
+  game = activeGame;
+  activeGame.start();
   const hudTimer = setInterval(() => {
-    if (!game || !game.running) { clearInterval(hudTimer); return; }
-    document.querySelector("#game-score").textContent = game.score;
-    document.querySelector("#game-time").textContent = Math.ceil(game.remaining);
-    document.querySelector("#game-missed").textContent = game.missed;
+    if (!activeGame.running || game !== activeGame) {
+      clearInterval(hudTimer);
+      if (gameHudTimer === hudTimer) gameHudTimer = null;
+      return;
+    }
+    const timeDisplay = document.querySelector("#game-time");
+    const missedDisplay = document.querySelector("#game-missed");
+    if (!timeDisplay || !missedDisplay) {
+      clearInterval(hudTimer);
+      if (gameHudTimer === hudTimer) gameHudTimer = null;
+      return;
+    }
+    timeDisplay.textContent = Math.ceil(activeGame.remaining);
+    missedDisplay.textContent = activeGame.missed;
   }, 100);
+  gameHudTimer = hudTimer;
+}
+function syncGameScore(score) {
+  const scoreDisplay = document.querySelector("#game-score");
+  if (scoreDisplay) scoreDisplay.textContent = score;
+}
+function stopGameHudTimer() {
+  if (gameHudTimer !== null) clearInterval(gameHudTimer);
+  gameHudTimer = null;
 }
 async function finishGame(data) {
   if (!gameSession) return;
+  stopGameHudTimer();
+  syncGameScore(data.score);
   try {
     const response = await api("/api/game/finish", {
       method: "POST",
@@ -619,6 +655,7 @@ api("/api/health").then((data) => {
 const events = new EventSource("/api/events");
 events.addEventListener("state_changed", (event) => {
   const data = JSON.parse(event.data);
+  if (data.to === backendState) return;
   backendState = data.to;
   clearSelectedAction();
   render();

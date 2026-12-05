@@ -1,71 +1,131 @@
-# USB Camera Setup
+# Camera Setup and Troubleshooting
 
-## Hardware
+The kiosk supports an optional USB UVC webcam. Camera-based interaction uses
+the camera as its physical input; Mock Mode remains available without a camera.
 
-- Connect a USB UVC webcam directly to a Raspberry Pi USB port.
-- Camera video is expected at `/dev/video0` by default.
-- Find the actual device with `v4l2-ctl --list-devices`.
-- Set `CAMERA_DEVICE=/dev/videoN` in `.env` if needed, then restart
-  `christmas-backend.service`.
+## Operating Modes
 
-The Docker camera overlay maps only the configured video device. It does not
-grant privileged access to the Pi or expose unrelated GPIO devices.
+| Mode | Camera source | Detection location |
+|---|---|---|
+| `mock` | None | No detector; keyboard fallback is available. |
+| `browser` | Browser-accessible webcam | Local MediaPipe face and hand models in the browser. |
+| `camera` | USB UVC device, normally `/dev/video0` | OpenCV DNN face and palm models in the backend. |
 
-## Mac Browser Test
+### Mock Mode
 
-For a local test using the Mac's built-in camera, set `MODE=browser` in `.env`
-and run `docker compose up -d --build`. Open `http://127.0.0.1:5000`, click
-**Enable Mac Camera**, and grant permission in the browser. The browser performs
-motion analysis locally and sends only normalized position, motion, and
-raised/lowered events; video frames are not sent to the backend. Local face and
-hand detectors draw boxes in the preview; an animated left/center/right marker
-shows face position.
-Click **Stop Mac Camera** to release the camera.
+Set `MODE=mock` in `.env`, then run:
 
-## Interaction
+```bash
+docker compose up -d --build
+```
 
-- A newly detected face or significant horizontal face movement shows Santa's
-  temporary greeting popup over the running standby screen.
-- Raise a hand to open the main menu immediately, even while the popup is
-  visible; the A/Enter control remains an alternative. Other directional
-  controls dismiss the popup without changing screens.
-- The popup automatically closes after 6.5 seconds and uses a 20-second
-  cooldown to avoid repeating during continuous motion.
-- No significant face movement for 15 seconds returns to standby.
-- In the menu/results, move to the left, center, or right third of the camera
-  view to preselect.
-- On the standby screen, illustrated animals follow detected horizontal face
-  movement and wander gently when no position data is available.
-- Raise one hand above your head and hold for 5 seconds to confirm.
-- In Catch Santa's Gift, horizontal body position moves the basket.
-- The camera image is mirrored so left/right movement feels natural.
+Open `http://127.0.0.1:5000`. This mode is for UI, navigation, and game
+development without camera hardware.
 
-Face and palm positions are detected with local computer-vision models rather
-than background subtraction, so changes in ambient light should have less
-effect. The camera also applies local contrast enhancement. Detection still
-needs a visible face and hand; very dark scenes, backlighting, occlusion, or a
-small face far from the camera can reduce accuracy. Raise the hand above the
-detected face and keep it visible.
+### Browser Mode on Mac/PC
 
-See [Local Face and Hand Detection](./OBJECT_DETECTION.md) for model and
-license details.
+1. Set `MODE=browser` in `.env`.
+2. Run `docker compose up -d --build`.
+3. Open `http://127.0.0.1:5000`, choose **Enable Mac Camera**, and grant
+   permission when the browser prompts.
+4. Choose **Stop Mac Camera** to stop capture and release the stream.
 
-## Privacy
+The browser samples 320×240 frames every 200 ms and runs locally bundled
+MediaPipe face and hand models. If permission is denied, allow camera access
+for `127.0.0.1` in browser settings and retry. The preview shows locally drawn
+detection boxes and face position.
 
-- Frames are processed on the Pi or locally in the Mac test browser.
-- Frames are not recorded, written to disk, sent over the network, or included
-  in SSE messages.
-- Events send normalized face position, hand-raised state, and camera status;
-  no image data is included.
+### Camera Mode on Raspberry Pi
 
-## Verification
+Use a USB UVC webcam and Raspberry Pi OS. The project expects `/dev/video0` by
+default; find the actual path with:
 
 ```bash
 v4l2-ctl --list-devices
-./scripts/test_camera.py
+ls -l /dev/video*
+```
+
+Set `MODE=camera` and, if necessary, `CAMERA_DEVICE=/dev/videoN` in `.env`.
+Then run the existing installer and startup script:
+
+```bash
+./scripts/install-rpi.sh
+./scripts/start.sh
+```
+
+The installer adds Docker, Compose, Chromium, and camera tools, then installs
+the backend and user kiosk services. It only creates a camera-mode `.env` when
+one does not already exist; an existing `.env` is preserved, so check its
+`MODE` before installation. The startup script maps the selected video device
+when it exists and builds camera dependencies. The Compose overlay maps only
+that video device and does not enable privileged mode.
+
+After connecting a camera that was absent at startup, restart the backend to
+add the device mapping:
+
+```bash
+sudo systemctl restart christmas-backend.service
+```
+
+The backend retries camera initialization if the device is missing or capture
+reads fail. Health reports the camera status at:
+
+```bash
 curl http://127.0.0.1:5000/api/health
 ```
 
-Health reports `camera: "ready"` when the capture device opens and supplies
-frames. A missing camera is shown as unavailable; connect the webcam and restart
-the backend to add its device node to the container.
+For one-frame diagnostics from the running camera container:
+
+```bash
+docker compose exec christmas-backend python /app/scripts/test_camera.py
+```
+
+The diagnostic opens the selected device, reads one frame in memory, and
+releases it without saving the frame.
+
+## Resolution, Rate, and Gestures
+
+- Pi capture is resized and mirrored to 320×240; OpenCV DNN detects a face and
+  palm, with local contrast enhancement.
+- Browser processing uses 320×240 frames, sampled every 200 ms, with locally
+  bundled MediaPipe models.
+- Camera Mode's configured frame rate defaults to 5 FPS.
+- On standby, raising a hand opens the main menu immediately.
+- In the menu and results, horizontal position preselects; holding a raised
+  hand above the detected face for five seconds confirms.
+- Santa appears as a temporary overlay on the standby scene. It does not
+  replace the scene or block starting the menu.
+- During Catch Santa's Gift, horizontal position moves the basket.
+
+The backend default game duration is 30 seconds; the frontend also uses a
+30-second game duration.
+
+## Privacy and Known Limitations
+
+Application camera frames are processed locally. The frontend sends normalized
+position, motion, and hand-raised events to the backend, not video frames.
+Frames are not stored by the application, and detectors do not identify
+people. The backend does not save camera images.
+
+The inference models are local, but the bundled MediaPipe runtime contains
+logging code for a Google endpoint. Whether it executes in this app or what its
+payload contains has not been verified. Therefore a strict no-outbound-network
+guarantee for Browser Mode is not established.
+
+Face and hand detection can fail with very low light, backlighting, occlusion,
+or a small/distant face. Raspberry Pi 3 camera accuracy and CPU/memory
+performance have not yet been measured with the target webcam.
+
+## Configuration Caveat
+
+Compose currently forwards `MODE` and `CAMERA_DEVICE` from `.env`. `HOST_BIND`
+sets the host bind address and `INSTALL_CAMERA` is a build argument.
+`CAMERA_FPS`, `INACTIVITY_TIMEOUT`, `GIFT_GAME_DURATION`, `PORT`,
+`DATABASE_PATH`, and `LOG_LEVEL` are present in `.env.example`, but their
+values are not currently passed through by Compose. The backend defaults are
+5 FPS, a 15-second inactivity timeout, a 30-second game duration, and INFO
+logging; the container port and database path are fixed by the Compose file.
+
+For model details and licenses, see [Pi models](../backend/models/README.md),
+[browser models](../frontend/models/README.md), and
+[Local Face and Hand Detection](./OBJECT_DETECTION.md).

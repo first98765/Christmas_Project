@@ -1,8 +1,9 @@
 export class CatchSantaGift {
-  constructor(canvas, onFinish) {
+  constructor(canvas, onFinish, onScoreChange) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.onFinish = onFinish;
+    this.onScoreChange = onScoreChange;
     this.running = true;
     this.paused = false;
     this.score = 0;
@@ -38,6 +39,7 @@ export class CatchSantaGift {
   stopMove() { this.move = 0; }
   pause() { this.paused = true; this.move = 0; }
   resume() { this.paused = false; this.lastFrame = performance.now(); }
+  stop() { this.running = false; this.move = 0; }
   spawn() {
     const roll = Math.random();
     const type = roll > .93 ? "bonus" : roll > .78 ? "special" : "normal";
@@ -103,13 +105,20 @@ export class CatchSantaGift {
 
     for (let i = this.gifts.length - 1; i >= 0; i--) {
       const gift = this.gifts[i];
+      const giftLeft = gift.x - gift.r;
+      const giftRight = gift.x + gift.r;
+      const giftTop = gift.y - gift.r;
+      const giftBottom = gift.y + gift.r * 0.7;
+      const basketLeft = this.basket.x - 8;
+      const basketRight = this.basket.x + this.basket.w + 8;
       if (
-        gift.y + gift.r >= this.basket.y &&
-        gift.y - gift.r <= this.basket.y + this.basket.h &&
-        gift.x >= this.basket.x &&
-        gift.x <= this.basket.x + this.basket.w
+        giftRight >= basketLeft &&
+        giftLeft <= basketRight &&
+        giftBottom >= this.basket.y - 8 &&
+        giftTop <= this.basket.y + this.basket.h
       ) {
         this.score += gift.points;
+        this.onScoreChange?.(this.score);
         this.gifts.splice(i, 1);
       } else if (gift.y > this.height + 30) {
         this.missed++;
