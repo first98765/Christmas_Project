@@ -29,7 +29,13 @@ events = EventManager()
 database = Database(Config.DATABASE_PATH)
 state = StateManager(events, Config.INACTIVITY_TIMEOUT)
 scores = ScoreService(database, Config.GIFT_GAME_DURATION)
-camera = MotionCamera(events, Config.MODE, Config.CAMERA_DEVICE, Config.CAMERA_FPS)
+camera = MotionCamera(
+    events,
+    Config.MODE,
+    Config.CAMERA_DEVICE,
+    Config.CAMERA_FPS,
+    hand_detection_enabled=lambda: state.state != "PLAYING",
+)
 camera.start()
 
 

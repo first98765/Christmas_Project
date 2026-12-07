@@ -5,6 +5,7 @@ MODEL_DIR = Path(__file__).resolve().parents[1] / "models"
 PALM_INPUT_SIZE = 192
 PALM_SCORE_THRESHOLD = 0.55
 PALM_NMS_THRESHOLD = 0.3
+FACE_INPUT_SIZE = (256, 192)
 
 
 def is_hand_raised(face_box, hand_boxes):
@@ -27,7 +28,7 @@ class OpenCvObjectDetector:
             raise FileNotFoundError(f"Object detection models missing in {MODEL_DIR}")
 
         self.face_detector = cv2.FaceDetectorYN.create(
-            str(face_model), "", (320, 240), 0.6, 0.3, 5000
+            str(face_model), "", FACE_INPUT_SIZE, 0.6, 0.3, 5000
         )
         self.palm_detector = cv2.dnn.readNet(str(palm_model))
         self.palm_detector.setPreferableBackend(cv2.dnn.DNN_BACKEND_OPENCV)
@@ -35,14 +36,32 @@ class OpenCvObjectDetector:
         self.anchors = self._make_anchors()
         self.clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
 
-    def detect(self, frame):
+    def detect(self, frame, detect_hands=True):
+        cv2 = self.cv2
         image = self._enhance_lighting(frame)
-        _, faces = self.face_detector.detect(image)
+        face_image = cv2.resize(
+            image,
+            FACE_INPUT_SIZE,
+            interpolation=cv2.INTER_AREA,
+        )
+        _, faces = self.face_detector.detect(face_image)
         face_box = None
         if faces is not None and len(faces):
             face = max(faces, key=lambda row: row[2] * row[3])
-            face_box = tuple(float(value) for value in face[:4])
-        return face_box, self._detect_palms(image)
+            scale_x = frame.shape[1] / FACE_INPUT_SIZE[0]
+            scale_y = frame.shape[0] / FACE_INPUT_SIZE[1]
+            face_box = (
+                float(face[0] * scale_x),
+                float(face[1] * scale_y),
+                float(face[2] * scale_x),
+                float(face[3] * scale_y),
+            )
+        hand_boxes = (
+            self._detect_palms(image)
+            if detect_hands and face_box is not None
+            else []
+        )
+        return face_box, hand_boxes
 
     def _enhance_lighting(self, frame):
         cv2 = self.cv2

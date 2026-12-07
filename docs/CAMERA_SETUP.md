@@ -85,11 +85,14 @@ releases it without saving the frame.
 
 ## Resolution, Rate, and Gestures
 
-- Pi capture is resized and mirrored to 320×240; OpenCV DNN detects a face and
-  palm, with local contrast enhancement.
+- Pi camera capture reads MJPEG at up to 25 FPS on a dedicated thread, keeping
+  only the newest frame so slow inference cannot build a queue of stale frames.
+  The mirrored 320×240 preview refreshes at up to 10 FPS.
+- Face detection runs on a 256×192 image at up to 8 FPS by default. Palm
+  detection runs every third processed frame when a face is present and
+  pauses during gameplay, where only face tracking is needed.
 - Browser processing uses 320×240 frames, sampled every 200 ms, with locally
   bundled MediaPipe models.
-- Camera Mode's configured frame rate defaults to 5 FPS.
 - On standby, raising a hand opens the main menu immediately.
 - In the menu and results, horizontal position preselects; holding a raised
   hand above the detected face for five seconds confirms.
@@ -98,7 +101,9 @@ releases it without saving the frame.
 - During Catch Santa's Gift, horizontal position moves the basket.
 
 The backend default game duration is 30 seconds; the frontend also uses a
-30-second game duration.
+30-second game duration. The frontend measures elapsed time against a
+monotonic clock rather than accumulating capped animation-frame deltas, so
+slow rendering does not lengthen the game; pausing excludes the paused time.
 
 ## Privacy and Known Limitations
 
@@ -113,18 +118,19 @@ payload contains has not been verified. Therefore a strict no-outbound-network
 guarantee for Browser Mode is not established.
 
 Face and hand detection can fail with very low light, backlighting, occlusion,
-or a small/distant face. Raspberry Pi 3 camera accuracy and CPU/memory
-performance have not yet been measured with the target webcam.
+or a small/distant face. On the tested Pi, face inference measured about 81 ms
+median and palm inference about 657 ms median in an isolated benchmark; full
+system performance varies with load and cooling. The Pi reported an active
+soft-temperature throttle at about 66°C, so fit a heatsink/fan and verify
+`vcgencmd get_throttled` reports no active throttle for best performance.
 
 ## Configuration Caveat
 
-Compose currently forwards `MODE` and `CAMERA_DEVICE` from `.env`. `HOST_BIND`
-sets the host bind address and `INSTALL_CAMERA` is a build argument.
-`CAMERA_FPS`, `INACTIVITY_TIMEOUT`, `GIFT_GAME_DURATION`, `PORT`,
-`DATABASE_PATH`, and `LOG_LEVEL` are present in `.env.example`, but their
-values are not currently passed through by Compose. The backend defaults are
-5 FPS, a 15-second inactivity timeout, a 30-second game duration, and INFO
-logging; the container port and database path are fixed by the Compose file.
+Compose forwards `MODE`, `CAMERA_DEVICE`, `CAMERA_FPS`, `INACTIVITY_TIMEOUT`,
+`GIFT_GAME_DURATION`, and `LOG_LEVEL` from `.env`. `HOST_BIND` sets the host
+bind address and `INSTALL_CAMERA` is a build argument. `PORT` and
+`DATABASE_PATH` are fixed by the Compose file. Defaults are 8 FPS, a
+15-second inactivity timeout, a 30-second game duration, and INFO logging.
 
 For model details and licenses, see [Pi models](../backend/models/README.md),
 [browser models](../frontend/models/README.md), and

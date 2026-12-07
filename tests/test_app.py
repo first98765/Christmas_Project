@@ -41,6 +41,10 @@ class ChristmasStationTests(unittest.TestCase):
             403,
         )
         self.assertEqual(
+            self.client.get("/api/camera/preview.jpg").status_code,
+            403,
+        )
+        self.assertEqual(
             self.client.post(
                 "/api/camera/event",
                 json={"type": "motion_detected", "x": 0.5},

@@ -1,9 +1,11 @@
 export function startSnow(canvas) {
   if (!canvas) return () => {};
+  const FRAME_INTERVAL_MS = 1000 / 30;
   const ctx = canvas.getContext("2d");
   let particles = [];
   let running = true;
   let lastWidth = 0;
+  let lastFrameAt = 0;
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -22,13 +24,17 @@ export function startSnow(canvas) {
   }
   function frame(now) {
     if (!running) return;
+    if (now - lastFrameAt < FRAME_INTERVAL_MS) {
+      requestAnimationFrame(frame);
+      return;
+    }
     if (innerWidth !== lastWidth) {
       lastWidth = innerWidth;
       resize();
     }
     ctx.clearRect(0, 0, innerWidth, innerHeight);
-    const dt = Math.min(.033, (frame.last ? now - frame.last : 16) / 1000);
-    frame.last = now;
+    const dt = Math.min(.05, (lastFrameAt ? now - lastFrameAt : 16) / 1000);
+    lastFrameAt = now;
     ctx.fillStyle = "rgba(255,255,255,.82)";
     for (const p of particles) {
       p.y += p.speed * dt;

@@ -39,7 +39,7 @@ Set `MODE` in `.env`:
 |---|---|---|
 | `mock` | None | Development without a camera; keyboard fallback is available. |
 | `browser` | Browser runs bundled MediaPipe face and hand models locally. | Mac/PC webcam testing. |
-| `camera` | Backend runs local OpenCV DNN face and palm models at 320×240, configured for 5 FPS. | Raspberry Pi with a USB UVC webcam. |
+| `camera` | Backend keeps the newest UVC frame, detects faces at up to 8 FPS, and samples palm detection less often to protect Pi performance. | Raspberry Pi with a USB UVC webcam. |
 
 Both camera paths process frames locally and discard them. Browser mode sends
 only normalized position, motion, and hand-raised events to the backend; video
@@ -49,13 +49,11 @@ for model details.
 
 ### Configuration Note
 
-The Compose file currently passes `MODE` and `CAMERA_DEVICE` from `.env`.
-`HOST_BIND` controls the host bind address, and `INSTALL_CAMERA` is a build
-argument. The sample also lists `CAMERA_FPS`, `INACTIVITY_TIMEOUT`,
-`GIFT_GAME_DURATION`, `PORT`, `DATABASE_PATH`, and `LOG_LEVEL`, but Compose
-does not pass those values through as overrides: the container uses its fixed
-port/database settings and backend defaults (5 FPS, 15 seconds, 30 seconds,
-and INFO logging).
+Compose passes `MODE`, `CAMERA_DEVICE`, `CAMERA_FPS`, `INACTIVITY_TIMEOUT`,
+`GIFT_GAME_DURATION`, and `LOG_LEVEL` from `.env`. `HOST_BIND` controls the
+host bind address, and `INSTALL_CAMERA` is a build argument. The container
+port and database path are fixed at 5000 and `/app/data/christmas.db`.
+Camera processing defaults to 8 FPS.
 
 ## Run on a Mac or PC
 
@@ -107,6 +105,11 @@ therefore not established.
    ```bash
    sudo systemctl restart christmas-backend.service
    ```
+
+The kiosk starts Chromium with its basic password store so it does not request
+the desktop keyring password at startup. Do not save website passwords in this
+kiosk browser; this mode does not protect saved browser passwords with the
+desktop keyring.
 
 Check the backend with `curl http://127.0.0.1:5000/api/health` and the kiosk
 with `systemctl --user status christmas-kiosk.service` from the Pi desktop.

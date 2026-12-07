@@ -9,6 +9,10 @@ services:
     environment:
       MODE: ${MODE:-mock}
       CAMERA_DEVICE: ${CAMERA_DEVICE:-/dev/video0}
+      CAMERA_FPS: ${CAMERA_FPS:-8}
+      INACTIVITY_TIMEOUT: ${INACTIVITY_TIMEOUT:-15}
+      GIFT_GAME_DURATION: ${GIFT_GAME_DURATION:-30}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
       PORT: 5000
       DATABASE_PATH: /app/data/christmas.db
     ports:

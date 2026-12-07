@@ -11,6 +11,7 @@ const cameraWarning = document.querySelector("#camera-warning");
 const cameraControl = document.querySelector("#camera-control");
 const cameraMonitor = document.querySelector("#camera-monitor");
 const cameraPreview = document.querySelector("#camera-preview");
+const cameraPreviewFrame = document.querySelector("#camera-preview-frame");
 const cameraDetectionOverlay = document.querySelector("#camera-detection-overlay");
 const cameraDirection = document.querySelector("#camera-direction");
 const cameraPositionMarker = document.querySelector("#camera-position-marker");
@@ -45,6 +46,7 @@ const BACKGROUND_IMAGES = [
 let backendState = "STANDBY";
 let appMode = "mock";
 let cameraStatus = "mock";
+let cameraPreviewTimer = null;
 let menuIndex = 0;
 let game = null;
 let gameHudTimer = null;
@@ -176,9 +178,9 @@ function renderStandby() {
 }
 function renderMenu() {
   const items = [
-    { name: "CATCH SANTA'S GIFT", icon: "🎁", detail: "Catch gifts in Santa's basket" },
-    { name: "TOP 10 PLAYERS", icon: "🏆", detail: "See the Christmas champions" },
-    { name: "BACK TO HOME", icon: "🏠", detail: "Return to the snowy welcome" },
+    { name: "CATCH SANTA'S GIFT", icon: menuGiftIcon(), detail: "Catch gifts in Santa's basket" },
+    { name: "TOP 10 PLAYERS", icon: menuTrophyIcon(), detail: "See the Christmas champions" },
+    { name: "BACK TO HOME", icon: menuHomeIcon(), detail: "Return to the snowy welcome" },
   ];
   screen.innerHTML = `
     <div class="panel menu-panel">
@@ -365,6 +367,26 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 }
 
+function menuGiftIcon() {
+  return `<svg viewBox="0 0 32 32" role="img" aria-label="Gift">
+    <rect x="5" y="12" width="22" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+    <path d="M3 12h26v5H3zm13-1v16" fill="none" stroke="currentColor" stroke-width="2"/>
+    <path d="M16 12C7 12 7 5 11 5c4 0 5 7 5 7zm0 0c9 0 9-7 5-7-4 0-5 7-5 7z" fill="none" stroke="currentColor" stroke-width="2"/>
+  </svg>`;
+}
+
+function menuTrophyIcon() {
+  return `<svg viewBox="0 0 32 32" role="img" aria-label="Trophy">
+    <path d="M9 4h14v7c0 6-3 10-7 10S9 17 9 11V4zm0 3H4v3c0 5 3 8 7 8m10-11h5v3c0 5-3 8-7 8M16 21v5m-6 3h12m-9-3h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+function menuHomeIcon() {
+  return `<svg viewBox="0 0 32 32" role="img" aria-label="Home">
+    <path d="M3 16L16 4l13 12M7 13v14h18V13M12 27v-8h8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+  </svg>`;
+}
+
 function setCameraStatus(status) {
   cameraStatus = status;
   if (status !== "ready") handleHandRaised(false);
@@ -396,6 +418,34 @@ function setCameraStatus(status) {
       cameraPositionMarker.hidden = true;
       cameraPreviewMarker.hidden = true;
       cameraPositionReadout.textContent = "Move into the camera view to detect your face.";
+    }
+    return;
+  }
+  if (appMode === "camera") {
+    cameraMonitor.hidden = status !== "ready";
+    cameraControl.hidden = true;
+    cameraWarning.hidden = status === "ready";
+    cameraWarning.textContent = "USB webcam unavailable. Connect it, then restart Christmas Station.";
+    cameraDirection.textContent = status === "ready" ? "LIVE CAMERA" : "NO CAMERA";
+    if (status === "ready") {
+      cameraPreview.hidden = true;
+      cameraPreviewFrame.hidden = false;
+      if (cameraPreviewTimer === null) {
+        const refreshPreview = () => {
+          cameraPreviewFrame.src = `/api/camera/preview.jpg?t=${Date.now()}`;
+        };
+        refreshPreview();
+        cameraPreviewTimer = setInterval(refreshPreview, 200);
+      }
+      cameraPositionReadout.textContent = "Live USB webcam preview.";
+    } else {
+      if (cameraPreviewTimer !== null) {
+        clearInterval(cameraPreviewTimer);
+        cameraPreviewTimer = null;
+      }
+      cameraPreviewFrame.hidden = true;
+      cameraPreviewFrame.removeAttribute("src");
+      cameraPositionReadout.textContent = "USB webcam unavailable.";
     }
     return;
   }

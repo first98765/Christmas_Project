@@ -15,6 +15,7 @@ if [ -z "$browser" ]; then
   exit 1
 fi
 args=(--kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble
+      --password-store=basic
       --disable-pinch --overscroll-history-navigation=0
       --check-for-update-interval=31536000)
 if [ "${XDG_SESSION_TYPE:-}" = "wayland" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then

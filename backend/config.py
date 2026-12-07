@@ -7,5 +7,5 @@ class Config:
     DATABASE_PATH = os.getenv("DATABASE_PATH", "/app/data/christmas.db")
     INACTIVITY_TIMEOUT = float(os.getenv("INACTIVITY_TIMEOUT", "15"))
     CAMERA_DEVICE = os.getenv("CAMERA_DEVICE", "/dev/video0")
-    CAMERA_FPS = float(os.getenv("CAMERA_FPS", "5"))
+    CAMERA_FPS = float(os.getenv("CAMERA_FPS", "8"))
     GIFT_GAME_DURATION = int(os.getenv("GIFT_GAME_DURATION", "30"))

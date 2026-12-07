@@ -44,10 +44,10 @@ frames. No cloud vision inference service is used.
 
 ```mermaid
 flowchart TD
-  A["Camera permission/device open"] --> B["Capture and resize to 320x240"]
+  A["Camera permission/device open"] --> B["Capture newest frame; resize and mirror to 320x240"]
   B --> C{"Mode"}
   C -->|"browser"| D["MediaPipe face + hand models, every 200 ms"]
-  C -->|"camera"| E["OpenCV YuNet face + palm DNN, configured 5 FPS"]
+  C -->|"camera"| E["OpenCV YuNet face + palm DNN, up to 8 face FPS"]
   D --> F["Normalize face position and hand state"]
   E --> F
   F --> G["motion_detected / body_position / hand_raised"]
@@ -55,11 +55,14 @@ flowchart TD
   H --> I["Frontend controls, Santa overlay, wildlife, game"]
 ```
 
-In Pi Camera Mode, frames are mirrored, resized to 320×240, and contrast
-enhanced before OpenCV DNN detects a face and palm. `MotionCamera` publishes
-face position at up to four events per second, significant face movement at
-most once every 1.5 seconds, and raised/lowered events when hand state changes.
-The configured frame-rate default is 5 FPS.
+In Pi Camera Mode, a dedicated reader continuously captures MJPEG frames at
+up to 25 FPS and replaces the shared frame with the newest image, avoiding
+stale-frame backlogs. The mirrored 320×240 preview refreshes at up to 10 FPS.
+Face detection uses 256×192 input and runs at up to 8 FPS by default; palm
+detection runs every third processed frame, only when a face is present, and
+is paused during gameplay. Face-position events are emitted no faster than
+the configured processing interval; significant movement is reported at most
+once every 1.5 seconds.
 
 In Browser Mode, `getUserMedia` captures video in the browser without audio.
 The browser crops/mirrors the frame to 320×240, runs the bundled MediaPipe face
@@ -220,9 +223,8 @@ labwc startup.
 
 ## Configuration Caveat
 
-Although `.env.example` lists several values, the base Compose service only
-passes `MODE` and `CAMERA_DEVICE` from the environment file. `HOST_BIND` is
-used for host binding; `INSTALL_CAMERA` is a build argument. Compose fixes
-`PORT=5000` and `DATABASE_PATH=/app/data/christmas.db`. It does not forward
-`CAMERA_FPS`, `INACTIVITY_TIMEOUT`, `GIFT_GAME_DURATION`, or `LOG_LEVEL`, so
-their backend defaults (5 FPS, 15 seconds, 30 seconds, and INFO) apply.
+The base Compose service passes `MODE`, `CAMERA_DEVICE`, `CAMERA_FPS`,
+`INACTIVITY_TIMEOUT`, `GIFT_GAME_DURATION`, and `LOG_LEVEL` from `.env`.
+`HOST_BIND` is used for host binding; `INSTALL_CAMERA` is a build argument.
+Compose fixes `PORT=5000` and `DATABASE_PATH=/app/data/christmas.db`.
+Defaults are 8 FPS, 15 seconds, 30 seconds, and INFO logging.

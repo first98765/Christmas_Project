@@ -20,7 +20,8 @@ identifies people.
 - Frames are mirrored and resized to 320×240, then contrast enhanced.
 - OpenCV FaceDetectorYN uses the bundled YuNet model; OpenCV DNN runs the
   bundled MediaPipe palm detector.
-- Processing is configured for 5 FPS by default.
+- Face processing is configured for up to 8 FPS by default; palm inference is
+  sampled less frequently and paused during gameplay to reduce Pi CPU load.
 - Face position and hand state are published as events; frames are discarded.
 
 On standby, a detected raised hand opens the menu. In the menu and results, a

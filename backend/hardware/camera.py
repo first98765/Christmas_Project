@@ -8,6 +8,9 @@ from backend.hardware.object_detector import OpenCvObjectDetector, is_hand_raise
 logger = logging.getLogger(__name__)
 
 HAND_RELEASE_FRAMES = 4
+HAND_DETECTION_INTERVAL = 3
+CAPTURE_FPS = 25
+PREVIEW_FPS = 10
 
 
 class MotionCamera:
@@ -20,14 +23,24 @@ class MotionCamera:
         "stopped",
     }
 
-    def __init__(self, events, mode="mock", device="/dev/video0", fps=5):
+    def __init__(
+        self,
+        events,
+        mode="mock",
+        device="/dev/video0",
+        fps: float = 8.0,
+        hand_detection_enabled=None,
+    ):
         self.events = events
         self.mode = mode
         self.device = device
         self.fps = max(1, fps)
         self.frame_interval = 1 / self.fps
+        self.hand_detection_enabled = hand_detection_enabled or (lambda: True)
         self.running = False
         self.thread = None
+        self._preview_lock = threading.Lock()
+        self._preview_jpeg = None
         if mode == "mock":
             self._status = "mock"
         elif mode == "browser":
@@ -48,6 +61,20 @@ class MotionCamera:
             self._status = status
         logger.info("Camera status: %s", status)
         self.events.publish("camera_status", {"status": status})
+
+    def preview_jpeg(self):
+        with self._preview_lock:
+            return self._preview_jpeg
+
+    def _set_preview_frame(self, cv2, frame):
+        ok, encoded = cv2.imencode(
+            ".jpg",
+            frame,
+            [cv2.IMWRITE_JPEG_QUALITY, 70],
+        )
+        if ok:
+            with self._preview_lock:
+                self._preview_jpeg = encoded.tobytes()
 
     def set_browser_status(self, status):
         if (
@@ -90,7 +117,10 @@ class MotionCamera:
 
         cv2.setNumThreads(1)
         while self.running:
-            if not os.path.exists(f"/dev/video{device_index}"):
+            device_path = self.device
+            if device_path.isdecimal():
+                device_path = f"/dev/video{device_index}"
+            if not os.path.exists(device_path):
                 self._set_status("unavailable")
                 time.sleep(3)
                 continue
@@ -101,33 +131,87 @@ class MotionCamera:
                 time.sleep(3)
                 continue
 
-            capture.set(cv2.CAP_PROP_FRAME_WIDTH, 320)
-            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 240)
-            capture.set(cv2.CAP_PROP_FPS, self.fps)
-            self._set_status("ready")
-            failed_reads = 0
+            capture.set(
+                cv2.CAP_PROP_FOURCC,
+                cv2.VideoWriter_fourcc(*"MJPG"),
+            )
+            capture.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+            capture.set(cv2.CAP_PROP_FPS, CAPTURE_FPS)
+            capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+
+            frame_lock = threading.Lock()
+            latest_frame = None
+            latest_frame_id = 0
+            reader_failed = threading.Event()
+
+            def read_frames():
+                nonlocal latest_frame, latest_frame_id
+                failed_reads = 0
+                last_preview = 0.0
+                preview_interval = 1 / PREVIEW_FPS
+                ready = False
+                while self.running:
+                    ok, raw_frame = capture.read()
+                    if not ok:
+                        failed_reads += 1
+                        if failed_reads >= 5:
+                            logger.warning("Camera stopped returning frames")
+                            self._set_status("unavailable")
+                            reader_failed.set()
+                            return
+                        time.sleep(0.02)
+                        continue
+
+                    failed_reads = 0
+                    frame = cv2.resize(
+                        raw_frame,
+                        (320, 240),
+                        interpolation=cv2.INTER_AREA,
+                    )
+                    frame = cv2.flip(frame, 1)
+                    with frame_lock:
+                        latest_frame = frame
+                        latest_frame_id += 1
+
+                    now = time.monotonic()
+                    if now - last_preview >= preview_interval:
+                        self._set_preview_frame(cv2, frame)
+                        last_preview = now
+                    if not ready:
+                        ready = True
+                        self._set_status("ready")
+
+            reader = threading.Thread(target=read_frames, daemon=True)
+            reader.start()
             last_position_event = 0.0
             last_motion_event = 0.0
             hand_raised = False
             hand_release_frames = 0
             face_missing_frames = 0
             last_motion_position = None
+            processed_frame_id = 0
+            processed_frames = 0
 
-            while self.running:
+            while self.running and not reader_failed.is_set():
                 frame_started = time.monotonic()
-                ok, frame = capture.read()
-                if not ok:
-                    failed_reads += 1
-                    if failed_reads >= 5:
-                        self._set_status("unavailable")
-                        break
-                    time.sleep(self.frame_interval)
+                with frame_lock:
+                    if latest_frame_id == processed_frame_id:
+                        frame = None
+                    else:
+                        frame = latest_frame.copy()
+                        processed_frame_id = latest_frame_id
+                if frame is None:
+                    time.sleep(0.01)
                     continue
-                failed_reads = 0
 
-                frame = cv2.resize(frame, (320, 240), interpolation=cv2.INTER_AREA)
-                frame = cv2.flip(frame, 1)
-                face_box, hand_boxes = detector.detect(frame)
+                processed_frames += 1
+                hands_enabled = self.hand_detection_enabled()
+                detect_hands = (
+                    processed_frames % HAND_DETECTION_INTERVAL == 0
+                    and hands_enabled
+                )
+                face_box, hand_boxes = detector.detect(frame, detect_hands)
                 now = time.monotonic()
                 if face_box is not None:
                     face_missing_frames = 0
@@ -142,7 +226,7 @@ class MotionCamera:
                         )
                         last_motion_event = now
                         last_motion_position = position
-                    if now - last_position_event >= 0.25:
+                    if now - last_position_event >= self.frame_interval:
                         self.events.publish(
                             "body_position", {"x": round(position, 3)}
                         )
@@ -152,24 +236,30 @@ class MotionCamera:
                     if face_missing_frames >= HAND_RELEASE_FRAMES:
                         last_motion_position = None
 
-                is_raised = is_hand_raised(face_box, hand_boxes)
-                if is_raised and not hand_raised:
-                    hand_raised = True
-                    hand_release_frames = 0
-                    self.events.publish("hand_raised", {"raised": True})
-                elif hand_raised and not is_raised:
-                    hand_release_frames += 1
-                    if hand_release_frames >= HAND_RELEASE_FRAMES:
-                        hand_raised = False
+                if detect_hands:
+                    is_raised = is_hand_raised(face_box, hand_boxes)
+                    if is_raised and not hand_raised:
+                        hand_raised = True
                         hand_release_frames = 0
-                        self.events.publish("hand_raised", {"raised": False})
-                elif is_raised:
+                        self.events.publish("hand_raised", {"raised": True})
+                    elif hand_raised and not is_raised:
+                        hand_release_frames += 1
+                        if hand_release_frames >= HAND_RELEASE_FRAMES:
+                            hand_raised = False
+                            hand_release_frames = 0
+                            self.events.publish("hand_raised", {"raised": False})
+                    elif is_raised:
+                        hand_release_frames = 0
+                elif not hands_enabled and hand_raised:
+                    hand_raised = False
                     hand_release_frames = 0
+                    self.events.publish("hand_raised", {"raised": False})
 
                 delay = self.frame_interval - (time.monotonic() - frame_started)
                 if delay > 0:
                     time.sleep(delay)
 
+            reader.join(timeout=1)
             capture.release()
             if self.running:
                 time.sleep(1)

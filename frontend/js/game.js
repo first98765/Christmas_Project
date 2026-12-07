@@ -1,4 +1,6 @@
 export class CatchSantaGift {
+  static FRAME_INTERVAL_MS = 1000 / 30;
+
   constructor(canvas, onFinish, onScoreChange) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
@@ -19,6 +21,7 @@ export class CatchSantaGift {
     this.targetX = null;
     this.elapsed = 0;
     this.spawnAcc = 0;
+    this.pausedAt = null;
     this.resize();
   }
   resize() {
@@ -37,8 +40,21 @@ export class CatchSantaGift {
     this.targetX = Math.min(1, Math.max(0, normalizedX));
   }
   stopMove() { this.move = 0; }
-  pause() { this.paused = true; this.move = 0; }
-  resume() { this.paused = false; this.lastFrame = performance.now(); }
+  pause() {
+    if (this.paused) return;
+    this.paused = true;
+    this.pausedAt = performance.now();
+    this.move = 0;
+  }
+  resume() {
+    const now = performance.now();
+    if (this.paused && this.pausedAt !== null) {
+      this.startedAt += now - this.pausedAt;
+    }
+    this.pausedAt = null;
+    this.paused = false;
+    this.lastFrame = now;
+  }
   stop() { this.running = false; this.move = 0; }
   spawn() {
     const roll = Math.random();
@@ -59,7 +75,11 @@ export class CatchSantaGift {
   }
   frame(now) {
     if (!this.running) return;
-    const dt = Math.min(.033, (now - this.lastFrame) / 1000);
+    if (now - this.lastFrame < CatchSantaGift.FRAME_INTERVAL_MS) {
+      requestAnimationFrame((time) => this.frame(time));
+      return;
+    }
+    const dt = Math.min(.1, Math.max(0, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
     if (this.paused) {
       this.ctx.fillStyle = "rgba(4, 20, 16, .78)";
@@ -73,7 +93,7 @@ export class CatchSantaGift {
       requestAnimationFrame((time) => this.frame(time));
       return;
     }
-    this.elapsed += dt;
+    this.elapsed = Math.max(0, (now - this.startedAt) / 1000);
     this.remaining = Math.max(0, this.duration - this.elapsed);
     if (this.move) {
       this.basket.x += this.move * 260 * dt;

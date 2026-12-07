@@ -26,6 +26,49 @@ def configure_api(app, database: Database, events: EventManager, state: StateMan
     def get_state():
         return jsonify(state.snapshot())
 
+    @app.get("/api/camera/preview")
+    def camera_preview():
+        if app.config["MODE"] != "camera":
+            return jsonify({"status": "error", "message": "Camera preview disabled"}), 403
+
+        def generate():
+            boundary = "christmascamera"
+            import time
+            last_preview = None
+            while True:
+                jpeg = camera.preview_jpeg()
+                if jpeg is None:
+                    time.sleep(0.1)
+                    continue
+                if jpeg == last_preview:
+                    time.sleep(0.1)
+                    continue
+                last_preview = jpeg
+                yield (
+                    f"--{boundary}\r\n"
+                    "Content-Type: image/jpeg\r\n"
+                    f"Content-Length: {len(jpeg)}\r\n\r\n"
+                ).encode("ascii") + jpeg + b"\r\n"
+
+        return Response(
+            generate(),
+            mimetype="multipart/x-mixed-replace; boundary=christmascamera",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
+
+    @app.get("/api/camera/preview.jpg")
+    def camera_preview_snapshot():
+        if app.config["MODE"] != "camera":
+            return jsonify({"status": "error", "message": "Camera preview disabled"}), 403
+        jpeg = camera.preview_jpeg()
+        if jpeg is None:
+            return jsonify({"status": "error", "message": "No camera frame available"}), 503
+        return Response(
+            jpeg,
+            mimetype="image/jpeg",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
+
     @app.post("/api/state/activity")
     def activity():
         state.user_activity()
