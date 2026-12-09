@@ -18,9 +18,13 @@ input. Keyboard controls are available for development.
   movement when available and wander gently as a fallback.
 - Visitor movement can show an animated Santa popup over the home scene. The
   popup does not replace the scene or block navigation.
-- Raising a hand on the home screen opens the main menu immediately.
-- In the menu and results, horizontal position preselects an option; holding a
-  raised hand for five seconds confirms it.
+- Raising a hand on the home screen starts Catch Santa's Gift immediately in
+  Browser and Raspberry Pi Camera modes. Mock Mode retains keyboard/menu
+  navigation.
+- On the result screen, the Top 5 players and the current score are shown for
+  five seconds before the kiosk returns to standby for the next player.
+- The menu uses horizontal position to preselect an option; holding a raised
+  hand for five seconds confirms it.
 - The Canvas wildlife scene currently draws a rabbit, deer, fox, and squirrel;
   other animal types are not currently rendered.
 - Catch Santa's Gift is a 30-second Canvas game. Horizontal body position moves
@@ -73,7 +77,7 @@ Camera processing defaults to 8 FPS.
 
 4. Open [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
-In browser mode, click **Enable Mac Camera** and grant camera permission.
+In browser mode, click **Enable PC camera** and grant camera permission.
 Click **Stop Mac Camera** when finished. To stop the service, run
 `docker compose down`.
 

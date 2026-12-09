@@ -26,7 +26,7 @@ development without camera hardware.
 
 1. Set `MODE=browser` in `.env`.
 2. Run `docker compose up -d --build`.
-3. Open `http://127.0.0.1:5000`, choose **Enable Mac Camera**, and grant
+3. Open `http://127.0.0.1:5000`, choose **Enable PC camera**, and grant
    permission when the browser prompts.
 4. Choose **Stop Mac Camera** to stop capture and release the stream.
 
@@ -93,11 +93,14 @@ releases it without saving the frame.
   pauses during gameplay, where only face tracking is needed.
 - Browser processing uses 320×240 frames, sampled every 200 ms, with locally
   bundled MediaPipe models.
-- On standby, raising a hand opens the main menu immediately.
-- In the menu and results, horizontal position preselects; holding a raised
-  hand above the detected face for five seconds confirms.
+- On standby, raising a hand starts Catch Santa's Gift immediately in Browser
+  and Raspberry Pi Camera modes.
+- In the menu, horizontal position preselects; holding a raised hand above the
+  detected face for five seconds confirms.
+- After a game, the result screen shows the Top 5 and returns to standby after
+  five seconds.
 - Santa appears as a temporary overlay on the standby scene. It does not
-  replace the scene or block starting the menu.
+  replace the scene or block starting the game.
 - During Catch Santa's Gift, horizontal position moves the basket.
 
 The backend default game duration is 30 seconds; the frontend also uses a

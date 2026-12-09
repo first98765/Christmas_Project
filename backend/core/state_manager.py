@@ -6,7 +6,7 @@ from backend.core.event_manager import EventManager
 class StateManager:
     STATES = {"STANDBY", "MENU", "PLAYER_INPUT", "PLAYING", "RESULT", "LEADERBOARD"}
     TRANSITIONS = {
-        "STANDBY": {"MENU"},
+        "STANDBY": {"MENU", "PLAYING"},
         "MENU": {"PLAYER_INPUT", "PLAYING", "LEADERBOARD", "STANDBY"},
         "PLAYER_INPUT": {"PLAYING", "MENU", "STANDBY"},
         "PLAYING": {"RESULT", "STANDBY"},

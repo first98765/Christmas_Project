@@ -46,8 +46,8 @@ body {
 #wildlife-canvas[hidden] { display: none; }
 .santa-popup {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 50px;
+  left: 6px;
   z-index: 6;
   width: min(65vw, 350px);
   opacity: 0;
@@ -324,7 +324,31 @@ h1, h2, h3, p { margin: .2em 0; }
 .souvenir-player { color: #7c2520; font-size: 19px; font-weight: bold; }
 .souvenir .score { color: var(--red); font-size: clamp(42px, 7vh, 66px); font-weight: bold; }
 .souvenir .score small { display: block; font-size: 12px; letter-spacing: .2em; }
-.result-actions { display: flex; justify-content: space-between; width: 100%; color: var(--gold); font: 700 9px/1.2 Arial, sans-serif; }
+.result-panel { gap: clamp(5px, 1vh, 10px); }
+.result-panel .souvenir { min-height: 34vh; padding: 12px 10px; gap: 5px; }
+.result-panel .souvenir-flourish { font-size: 20px; }
+.result-panel .souvenir h2 { font-size: clamp(18px, 2.5vh, 25px); }
+.result-panel .souvenir .score { font-size: clamp(38px, 6vh, 56px); }
+.result-leaderboard {
+  width: 100%; padding: 8px 10px;
+  border: 1px solid rgba(244, 199, 94, .6); border-radius: 12px;
+  background: rgba(1, 16, 9, .74);
+}
+.result-leaderboard h3 {
+  margin: 0 0 3px; color: var(--gold);
+  font: 700 12px/1.2 Arial, sans-serif; letter-spacing: .08em;
+}
+.result-top-players { font-size: 11px; }
+.result-top-players th, .result-top-players td { padding: 3px 6px; }
+.result-next-player {
+  display: grid; gap: 5px; width: 100%;
+  color: var(--gold); font: 700 11px/1.2 Arial, sans-serif; letter-spacing: .06em;
+}
+.result-progress { height: 6px; overflow: hidden; border-radius: 6px; background: #24392a; }
+.result-progress span {
+  display: block; width: 0; height: 100%; border-radius: inherit;
+  background: linear-gradient(90deg, #c1282b, #f4c75e, #75c786);
+}
 .leaderboard { width: 100%; border-collapse: collapse; font: 13px/1.25 Arial, sans-serif; }
 .leaderboard th, .leaderboard td { padding: 9px 6px; border-bottom: 1px solid rgba(255,255,255,.16); text-align: left; }
 .leaderboard th { color: var(--gold); letter-spacing: .08em; }

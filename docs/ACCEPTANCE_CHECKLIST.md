@@ -9,7 +9,8 @@ hardware or test has not been available.
 - [x] Home screen, snow, wildlife, and Santa overlay are implemented.
 - [x] Santa is an overlay; home scene remains the background.
 - [x] Home gesture opens the menu directly; Santa is not a required step.
-- [x] Menu/result choices use horizontal preselection and a five-second raised-hand confirmation.
+- [x] Menu choices use horizontal preselection and a five-second raised-hand confirmation.
+- [x] Result screen shows the Top 5 and returns to standby after five seconds.
 - [x] Keyboard fallback is available in Mock Mode.
 - [x] Game uses a 30-second round and gift values of 10, 30, and 50 points.
 - [x] Live score HUD updates when the game awards points.

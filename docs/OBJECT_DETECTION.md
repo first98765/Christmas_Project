@@ -24,9 +24,11 @@ identifies people.
   sampled less frequently and paused during gameplay to reduce Pi CPU load.
 - Face position and hand state are published as events; frames are discarded.
 
-On standby, a detected raised hand opens the menu. In the menu and results, a
-raised hand held above the face for five seconds confirms a preselected option.
-Face position selects the left, center, or right screen region. See
+On standby, a detected raised hand starts Catch Santa's Gift directly in
+Browser and Raspberry Pi Camera modes. In the menu, a raised hand held above
+the face for five seconds confirms a preselected option. After a game, the
+result screen shows the Top 5 and returns to standby after five seconds. Face
+position selects the left, center, or right screen region. See
 [Camera Setup](./CAMERA_SETUP.md) for user flow and diagnostics.
 
 Low light, backlighting, occlusion, or a small/distant face can reduce

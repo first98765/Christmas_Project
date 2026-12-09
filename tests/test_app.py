@@ -3,7 +3,7 @@ import time
 
 from unittest.mock import Mock, patch
 
-from backend.app import _handle_camera_event, app, camera, events, scores
+from backend.app import _handle_camera_event, app, camera, events, scores, state
 from backend.core.event_manager import EventManager
 from backend.core.state_manager import StateManager
 
@@ -129,6 +129,14 @@ class ChristmasStationTests(unittest.TestCase):
         self.assertFalse(state.transition("GREETING", "legacy_greeting"))
         self.assertTrue(state.transition("MENU", "start_button"))
         self.assertEqual(state.state, "MENU")
+
+    def test_game_can_start_directly_from_standby(self):
+        with patch.object(state, "state", "STANDBY"):
+            response = self.client.post("/api/game/start")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(state.state, "PLAYING")
+            self.assertTrue(response.json["session_key"])
+            scores.sessions.pop(response.json["session_key"], None)
 
     def test_score_session_and_duplicate_prevention(self):
         self.client.post("/api/state/transition", json={"to": "MENU"})

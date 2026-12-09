@@ -119,26 +119,26 @@ camera frames.
 ```mermaid
 stateDiagram-v2
   [*] --> STANDBY
-  STANDBY --> MENU: raised hand or A/Enter
+  STANDBY --> PLAYING: raised hand (camera modes)
+  STANDBY --> MENU: A/Enter
   MENU --> PLAYING: Catch Santa's Gift
   MENU --> LEADERBOARD: Top 10
   MENU --> STANDBY: Back to home
   PLAYING --> RESULT: game completed
   PLAYING --> STANDBY: explicit transition
-  RESULT --> PLAYING: replay
-  RESULT --> LEADERBOARD: Top 10
-  RESULT --> MENU: menu
-  RESULT --> STANDBY: home
+  RESULT --> STANDBY: after five seconds
   LEADERBOARD --> MENU: back
   LEADERBOARD --> STANDBY: home
 ```
 
 Santa visibility is an overlay state, separate from the main navigation state.
-The home gesture opens the menu directly. On menu/result screens, horizontal
-position selects a screen region and holding a raised hand for five seconds
-confirms. The backend also lists `PLAYER_INPUT` as a state, but the current
-frontend has no separate `PLAYER_INPUT` screen and the normal flow does not use
-it.
+In Browser and Raspberry Pi Camera modes, the home raised-hand gesture starts
+the game directly. Mock Mode's A/Enter control opens the menu. On the menu
+screen, horizontal position selects a screen region and holding a raised hand
+for five seconds confirms. The result screen shows the Top 5 players and
+automatically returns to standby after five seconds. The backend also lists
+`PLAYER_INPUT` as a state, but the current frontend has no separate
+`PLAYER_INPUT` screen and the normal flow does not use it.
 
 The backend defaults to a 15-second inactivity timeout outside gameplay.
 Timeout handling is implemented in `StateManager`; gameplay is excluded from

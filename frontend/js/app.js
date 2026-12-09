@@ -25,11 +25,12 @@ const santaPopup = new SantaPopup(
   () => dismissSantaGreeting(),
   () => startFromStandby(),
 );
-const CONFIRMATION_SECONDS = 5;
+const CONFIRMATION_SECONDS = 3;
 const CONFIRMATION_DURATION_MS = CONFIRMATION_SECONDS * 1000;
+const RESULT_DISPLAY_MS = 10000;
 const BACKGROUND_ROTATION_MS = 30000;
 const SANTA_POPUP_DURATION_MS = 6500;
-const SANTA_POPUP_COOLDOWN_MS = 20000;
+const SANTA_POPUP_COOLDOWN_MS = 10000;
 const BACKGROUND_IMAGES = [
   "/assets/backgrounds/sleigh-village.jpg",
   "/assets/backgrounds/winter-tree.jpg",
@@ -53,13 +54,15 @@ let gameHudTimer = null;
 let gameSession = null;
 let playerName = "PLAYER";
 let result = null;
-let resultIndex = 1;
 let selectedActionKey = null;
 let selectedActionLabel = "";
 let selectedAction = null;
 let handRaised = false;
+let gameStartPending = false;
 let confirmationStartedAt = null;
 let confirmationTimer = null;
+let resultReturnTimer = null;
+let resultStartedAt = null;
 let browserCamera = null;
 let backgroundRotationTimer = null;
 let backgroundIndex = -1;
@@ -77,6 +80,7 @@ function activity() {
 function render() {
   if (backendState !== "STANDBY") dismissSantaGreeting(true);
   if (backendState !== "PLAYING") stopGame();
+  if (backendState !== "RESULT") stopResultReturnTimer();
   wildlife.setActive(backendState === "STANDBY");
   if (backendState !== "STANDBY") stopBackgroundRotation();
   if (backendState === "STANDBY") renderStandby();
@@ -165,7 +169,7 @@ function renderStandby() {
   wildlife.setActive(true);
   const hint = appMode === "mock"
     ? "Tap or use the keyboard to explore the Christmas world"
-    : "Move left or right to guide the winter friends. Raise a hand to play.";
+    : "Move left or right to guide the winter friends. Raise a hand to start the game.";
   screen.innerHTML = `
     <div class="panel standby-panel">
       ${brandMarkup("WINTER WELCOME")}
@@ -233,6 +237,8 @@ async function transition(to) {
   }
 }
 async function startGame() {
+  if (gameStartPending) return;
+  gameStartPending = true;
   activity();
   try {
     const response = await api("/api/game/start", { method: "POST", body: "{}" });
@@ -243,6 +249,8 @@ async function startGame() {
     }
   } catch (error) {
     console.warn(error);
+  } finally {
+    gameStartPending = false;
   }
 }
 function renderGame() {
@@ -286,6 +294,27 @@ function stopGameHudTimer() {
   if (gameHudTimer !== null) clearInterval(gameHudTimer);
   gameHudTimer = null;
 }
+function stopResultReturnTimer() {
+  if (resultReturnTimer !== null) clearInterval(resultReturnTimer);
+  resultReturnTimer = null;
+  resultStartedAt = null;
+}
+function startResultReturnTimer() {
+  if (resultReturnTimer !== null) return;
+  resultStartedAt = performance.now();
+  resultReturnTimer = setInterval(() => {
+    const elapsed = performance.now() - resultStartedAt;
+    const remaining = Math.max(0, Math.ceil((RESULT_DISPLAY_MS - elapsed) / 1000));
+    const countdown = screen.querySelector("#result-countdown");
+    const progress = screen.querySelector("#result-progress");
+    if (countdown) countdown.textContent = `NEXT PLAYER IN ${remaining}s`;
+    if (progress) progress.style.width = `${Math.min(100, (elapsed / RESULT_DISPLAY_MS) * 100)}%`;
+    if (elapsed >= RESULT_DISPLAY_MS) {
+      stopResultReturnTimer();
+      if (backendState === "RESULT") transition("STANDBY");
+    }
+  }, 100);
+}
 async function finishGame(data) {
   if (!gameSession) return;
   stopGameHudTimer();
@@ -300,11 +329,11 @@ async function finishGame(data) {
   } catch (error) {
     result = { player_name: playerName, score: data.score, rank: "N/A", created_at: new Date().toISOString() };
   }
-  resultIndex = 1;
   backendState = "RESULT";
   render();
 }
 function renderResult() {
+  clearSelectedAction();
   if (!result) result = { player_name: playerName, score: 0, rank: "N/A" };
   screen.innerHTML = `
     <div class="panel result-panel">
@@ -318,22 +347,33 @@ function renderResult() {
         <strong>RANK #${escapeHtml(result.rank)}</strong>
         <span class="souvenir-flourish" aria-hidden="true">🎁 ❄ 🎁</span>
       </div>
-      <div class="result-actions">
-        <span>LEFT · REPLAY</span><span>CENTER · TOP 10</span><span>RIGHT · HOME</span>
+      <section class="result-leaderboard" aria-label="Top five players">
+        <h3>TOP 5 PLAYERS</h3>
+        <table class="leaderboard result-top-players">
+          <thead><tr><th>#</th><th>PLAYER</th><th>SCORE</th></tr></thead>
+          <tbody id="result-top-players"><tr><td colspan="3">Loading scores...</td></tr></tbody>
+        </table>
+      </section>
+      <div class="result-next-player">
+        <strong id="result-countdown">NEXT PLAYER IN 10s</strong>
+        <div class="result-progress"><span id="result-progress"></span></div>
       </div>
-      ${selectionMarkup()}
     </div>`;
-  const actions = [
-    () => startGame(),
-    () => transition("LEADERBOARD"),
-    () => transition("STANDBY"),
-  ];
-  const labels = ["PLAY AGAIN", "TOP 10 PLAYERS", "BACK TO HOME"];
-  setSelectedAction(
-    `result-${resultIndex}`,
-    labels[resultIndex],
-    actions[resultIndex],
-  );
+  const topPlayers = screen.querySelector("#result-top-players");
+  api("/api/leaderboard").then(({ scores }) => {
+    if (backendState !== "RESULT" || !screen.contains(topPlayers)) return;
+    topPlayers.innerHTML = scores.length
+      ? scores.slice(0, 5).map((row, i) =>
+        `<tr><td>${i + 1}</td><td>${escapeHtml(row.player_name)}</td><td>${row.score}</td></tr>`
+      ).join("")
+      : `<tr><td colspan="3">No scores yet</td></tr>`;
+  }).catch((error) => {
+    if (backendState === "RESULT" && screen.contains(topPlayers)) {
+      topPlayers.innerHTML = `<tr><td colspan="3">Scores unavailable</td></tr>`;
+    }
+    console.warn("Could not load result leaderboard", error);
+  });
+  startResultReturnTimer();
 }
 async function showLeaderboard() {
   activity();
@@ -392,12 +432,12 @@ function setCameraStatus(status) {
   if (status !== "ready") handleHandRaised(false);
   if (appMode === "browser") {
     const messages = {
-      permission_required: "Click Enable Mac Camera to start the local camera test.",
+      permission_required: "Click Enable PC camera to start the local camera test.",
       requesting: "Waiting for camera permission...",
       ready: "Camera and detection models active. Video is processed locally and never sent to the server.",
       permission_denied: "Camera permission denied. Allow camera access in your browser settings, then retry.",
       unavailable: "Camera or local detection model unavailable. Check permissions, then retry.",
-      stopped: "Camera stopped. Click Enable Mac Camera to restart the test.",
+      stopped: "Camera stopped. Click Enable PC camera to restart the test.",
     };
     const directionMessages = {
       permission_required: "WAITING",
@@ -411,7 +451,7 @@ function setCameraStatus(status) {
     cameraWarning.textContent = messages[status] || "Browser camera test is starting.";
     cameraControl.hidden = false;
     cameraControl.disabled = status === "requesting";
-    cameraControl.textContent = status === "ready" ? "Stop Mac Camera" : "Enable Mac Camera";
+    cameraControl.textContent = status === "ready" ? "Stop Mac Camera" : "Enable PC camera";
     cameraMonitor.hidden = status !== "ready";
     cameraDirection.textContent = directionMessages[status] || "CAMERA";
     if (status !== "ready") {
@@ -527,7 +567,7 @@ function handleHandRaised(raised) {
   if (typeof raised !== "boolean" || raised === handRaised) return;
   handRaised = raised;
   if (raised && backendState === "STANDBY" && appMode !== "mock") {
-    startFromStandby();
+    startGame();
     return;
   }
   if (raised && selectedAction && appMode !== "mock") {
@@ -633,6 +673,7 @@ cameraControl.addEventListener("click", async () => {
 window.addEventListener("pagehide", () => {
   if (santaDismissTimer !== null) clearTimeout(santaDismissTimer);
   santaDismissTimer = null;
+  stopResultReturnTimer();
   browserCamera?.stop(false);
   santaPopup.destroy();
   controls.destroy();
@@ -654,12 +695,6 @@ function handleBodyPosition(data) {
     if (selected !== menuIndex) {
       menuIndex = selected;
       renderMenu();
-    }
-  } else if (backendState === "RESULT") {
-    const selected = Math.min(2, Math.floor(x * 3));
-    if (selected !== resultIndex) {
-      resultIndex = selected;
-      renderResult();
     }
   } else if (backendState === "LEADERBOARD" && x < 0.28) {
     setSelectedAction("leaderboard-back", "BACK TO MENU", () => transition("MENU"));
@@ -683,10 +718,6 @@ const controls = new Controls((button) => {
     if (button === "B" && !game.paused) game.setMove(-1);
     if (button === "C" && !game.paused) game.setMove(1);
     if (button === "D") game.pause();
-  } else if (backendState === "RESULT") {
-    if (button === "A") startGame();
-    if (button === "C") transition("LEADERBOARD");
-    if (button === "D") transition("MENU");
   } else if (backendState === "LEADERBOARD") {
     if (button === "D") transition("MENU");
   }
