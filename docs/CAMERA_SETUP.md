@@ -28,7 +28,7 @@ development without camera hardware.
 2. Run `docker compose up -d --build`.
 3. Open `http://127.0.0.1:5000`, choose **Enable PC camera**, and grant
    permission when the browser prompts.
-4. Choose **Stop Mac Camera** to stop capture and release the stream.
+4. Choose **Stop PC Camera** to stop capture and release the stream.
 
 The browser samples 320×240 frames every 200 ms and runs locally bundled
 MediaPipe face and hand models. If permission is denied, allow camera access

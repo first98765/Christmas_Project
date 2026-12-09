@@ -78,7 +78,7 @@ Camera processing defaults to 8 FPS.
 4. Open [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
 In browser mode, click **Enable PC camera** and grant camera permission.
-Click **Stop Mac Camera** when finished. To stop the service, run
+Click **Stop PC Camera** when finished. To stop the service, run
 `docker compose down`.
 
 The project code uses local assets and local inference, but the bundled

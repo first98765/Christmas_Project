@@ -451,7 +451,7 @@ function setCameraStatus(status) {
     cameraWarning.textContent = messages[status] || "Browser camera test is starting.";
     cameraControl.hidden = false;
     cameraControl.disabled = status === "requesting";
-    cameraControl.textContent = status === "ready" ? "Stop Mac Camera" : "Enable PC camera";
+    cameraControl.textContent = status === "ready" ? "Stop PC Camera" : "Enable PC camera";
     cameraMonitor.hidden = status !== "ready";
     cameraDirection.textContent = directionMessages[status] || "CAMERA";
     if (status !== "ready") {
