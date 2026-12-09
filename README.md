@@ -54,9 +54,11 @@ for model details.
 ### Configuration Note
 
 Compose passes `MODE`, `CAMERA_DEVICE`, `CAMERA_FPS`, `INACTIVITY_TIMEOUT`,
-`GIFT_GAME_DURATION`, and `LOG_LEVEL` from `.env`. `HOST_BIND` controls the
-host bind address, and `INSTALL_CAMERA` is a build argument. The container
-port and database path are fixed at 5000 and `/app/data/christmas.db`.
+`GIFT_GAME_DURATION`, and `LOG_LEVEL` from `.env`. `HOST_BIND` and `HOST_PORT`
+control the host address and port; the default host port is 5001 to avoid
+conflicts with macOS services such as AirPlay Receiver. `INSTALL_CAMERA` is a
+build argument. The container port remains 5000 and the database path is
+`/app/data/christmas.db`.
 Camera processing defaults to 8 FPS. The startup script adds missing
 `.env` defaults without replacing existing settings, including for the older
 Docker Compose release shipped with some JetPack 4 images.
@@ -77,7 +79,7 @@ Docker Compose release shipped with some JetPack 4 images.
    docker compose up -d --build
    ```
 
-4. Open [http://127.0.0.1:5000](http://127.0.0.1:5000).
+4. Open [http://127.0.0.1:5001](http://127.0.0.1:5001).
 
 In browser mode, click **Enable PC camera** and grant camera permission.
 Click **Stop PC Camera** when finished. To stop the service, run
@@ -127,7 +129,7 @@ the desktop keyring password at startup. Do not save website passwords in this
 kiosk browser; this mode does not protect saved browser passwords with the
 desktop keyring.
 
-Check the backend with `curl http://127.0.0.1:5000/api/health` and the kiosk
+Check the backend with `curl http://127.0.0.1:5001/api/health` and the kiosk
 with `systemctl --user status christmas-kiosk.service` from the Jetson desktop.
 
 The Jetson camera container now builds and reports the connected camera ready.
@@ -160,7 +162,7 @@ The diagnostic captures a frame in memory and does not save it.
 
 - SQLite database: `data/christmas.db`
 - Create a local backup: `./scripts/backup.sh`
-- Health check: `curl http://127.0.0.1:5000/api/health`
+- Health check: `curl http://127.0.0.1:5001/api/health`
 - Container logs: `docker compose logs --tail=100`
 - Camera devices: `v4l2-ctl --list-devices` and `ls -l /dev/video*`
 - Jetson backend logs: `journalctl -u christmas-backend.service`

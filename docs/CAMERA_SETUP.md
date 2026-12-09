@@ -19,14 +19,14 @@ Set `MODE=mock` in `.env`, then run:
 docker compose up -d --build
 ```
 
-Open `http://127.0.0.1:5000`. This mode is for UI, navigation, and game
+Open `http://127.0.0.1:5001`. This mode is for UI, navigation, and game
 development without camera hardware.
 
 ### Browser Mode on Mac/PC
 
 1. Set `MODE=browser` in `.env`.
 2. Run `docker compose up -d --build`.
-3. Open `http://127.0.0.1:5000`, choose **Enable PC camera**, and grant
+3. Open `http://127.0.0.1:5001`, choose **Enable PC camera**, and grant
    permission when the browser prompts.
 4. Choose **Stop PC Camera** to stop capture and release the stream.
 
@@ -85,7 +85,7 @@ The backend retries camera initialization if the device is missing or capture
 reads fail. Health reports the camera status at:
 
 ```bash
-curl http://127.0.0.1:5000/api/health
+curl http://127.0.0.1:5001/api/health
 ```
 
 For one-frame diagnostics from the running camera container:
@@ -143,9 +143,10 @@ behavior on the actual Jetson setup.
 ## Configuration Caveat
 
 Compose forwards `MODE`, `CAMERA_DEVICE`, `CAMERA_FPS`, `INACTIVITY_TIMEOUT`,
-`GIFT_GAME_DURATION`, and `LOG_LEVEL` from `.env`. `HOST_BIND` sets the host
-bind address and `INSTALL_CAMERA` is a build argument. `PORT` and
-`DATABASE_PATH` are fixed by the Compose file. Defaults are 8 FPS, a
+`GIFT_GAME_DURATION`, and `LOG_LEVEL` from `.env`. `HOST_BIND` and `HOST_PORT`
+set the host address and port; the default host port is 5001. `INSTALL_CAMERA`
+is a build argument. The container `PORT` remains 5000 and
+`DATABASE_PATH` is fixed by the Compose file. Defaults are 8 FPS, a
 15-second inactivity timeout, a 30-second game duration, and INFO logging.
 
 For model details and licenses, see [camera models](../backend/models/README.md),

@@ -5,7 +5,6 @@ PartOf=graphical-session.target
 
 [Service]
 Type=simple
-ExecStartPre=/bin/bash -c 'for i in {1..60}; do curl -fsS http://127.0.0.1:5000/api/health && exit 0; sleep 1; done; exit 1'
 ExecStart=@PROJECT_DIR@/scripts/chromium-kiosk.sh
 Restart=always
 RestartSec=3

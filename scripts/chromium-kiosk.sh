@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export DISPLAY="${DISPLAY:-:0}"
+project_dir="$(cd "$(dirname "$0")/.." && pwd)"
+host_port="${HOST_PORT:-$(sed -n 's/^HOST_PORT=//p' "$project_dir/.env" | tail -n 1)}"
+host_port="${host_port:-5001}"
 for i in {1..60}; do
-  curl -fsS http://127.0.0.1:5000/api/health >/dev/null && break
+  curl -fsS "http://127.0.0.1:${host_port}/api/health" >/dev/null && break
   sleep 1
 done
-if ! curl -fsS http://127.0.0.1:5000/api/health >/dev/null; then
+if ! curl -fsS "http://127.0.0.1:${host_port}/api/health" >/dev/null; then
   echo "Christmas Station backend is unavailable" >&2
   exit 1
 fi
@@ -31,4 +34,4 @@ args=(--kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble
 if [ "${XDG_SESSION_TYPE:-}" = "wayland" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
   args+=(--ozone-platform=wayland)
 fi
-exec "$browser" "${args[@]}" http://127.0.0.1:5000/
+exec "$browser" "${args[@]}" "http://127.0.0.1:${host_port}/"

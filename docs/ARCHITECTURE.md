@@ -198,7 +198,7 @@ replaces `christmas.db.backup` beside the configured database.
 
 The base Compose service runs the Python 3.11-slim image with Flask/Gunicorn,
 serves the frontend on container port 5000, binds the host port to
-`127.0.0.1:5000` by default, and mounts `./data`. It is not privileged.
+`127.0.0.1:5001` by default, and mounts `./data`. It is not privileged.
 `docker-compose.camera.yml` adds OpenCV dependencies and maps the configured
 video device. The Jetson installer adds system packages, installs a
 system-level backend unit and a user-level Chromium kiosk unit, and configures
@@ -226,6 +226,8 @@ desktop-session autostart.
 
 The base Compose service passes `MODE`, `CAMERA_DEVICE`, `CAMERA_FPS`,
 `INACTIVITY_TIMEOUT`, `GIFT_GAME_DURATION`, and `LOG_LEVEL` from `.env`.
-`HOST_BIND` is used for host binding; `INSTALL_CAMERA` is a build argument.
-Compose fixes `PORT=5000` and `DATABASE_PATH=/app/data/christmas.db`.
+`HOST_BIND` and `HOST_PORT` configure the published host address and port;
+`INSTALL_CAMERA` is a build argument. Compose fixes the container `PORT=5000`
+and `DATABASE_PATH=/app/data/christmas.db`. The default published port is 5001
+to avoid conflicts with macOS services that may occupy port 5000.
 Defaults are 8 FPS, 15 seconds, 30 seconds, and INFO logging.
