@@ -27,10 +27,11 @@ hardware or test has not been available.
 
 ## Deployment, Privacy, and Performance
 
-- [x] Docker and Raspberry Pi systemd/labwc deployment configuration exists.
-- [x] Prior setup work reported Pi OS, Docker, backend health, and kiosk service running.
+- [x] Jetson Nano Docker, systemd backend, and desktop kiosk setup is implemented.
+- [x] Jetson Nano ARM64 camera container builds; backend health and camera status report ready.
+- [ ] GDM automatic login and kiosk startup verified after reboot — GDM config needs normalization and a reboot test.
 - [ ] Fresh boot/reboot recovery test — Not verified.
 - [x] Application code processes camera frames locally and sends no frame data to Flask.
 - [ ] Strict zero-outbound-network guarantee for Browser Mode — Not certified; MediaPipe logging behavior is unverified.
-- [ ] Raspberry Pi 3 camera accuracy, CPU/memory, and frame-rate targets — Not measured.
+- [ ] Jetson Nano gesture accuracy, CPU/memory, and frame-rate targets — Not measured.
 - [ ] 24-hour stability — Not tested.

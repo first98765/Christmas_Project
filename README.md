@@ -1,7 +1,7 @@
 # Christmas Station
 
 Christmas Station is a locally operated, camera-controlled Christmas kiosk
-designed for Raspberry Pi 3 and development on a Mac or PC. A Flask backend
+designed for NVIDIA Jetson Nano and development on a Mac or PC. A Flask backend
 serves the web interface from Docker. Camera inference, game state, and scores
 are processed or stored on the local device. Browser Mode's bundled MediaPipe
 runtime includes an unverified logging endpoint; see the network limitation
@@ -19,7 +19,7 @@ input. Keyboard controls are available for development.
 - Visitor movement can show an animated Santa popup over the home scene. The
   popup does not replace the scene or block navigation.
 - Raising a hand on the home screen starts Catch Santa's Gift immediately in
-  Browser and Raspberry Pi Camera modes. Mock Mode retains keyboard/menu
+  Browser and Jetson Camera modes. Mock Mode retains keyboard/menu
   navigation.
 - On the result screen, the Top 5 players and the current score are shown for
   five seconds before the kiosk returns to standby for the next player.
@@ -43,7 +43,7 @@ Set `MODE` in `.env`:
 |---|---|---|
 | `mock` | None | Development without a camera; keyboard fallback is available. |
 | `browser` | Browser runs bundled MediaPipe face and hand models locally. | Mac/PC webcam testing. |
-| `camera` | Backend keeps the newest UVC frame, detects faces at up to 8 FPS, and samples palm detection less often to protect Pi performance. | Raspberry Pi with a USB UVC webcam. |
+| `camera` | Backend keeps the newest UVC frame, detects faces at up to 8 FPS, and samples palm detection less often to limit CPU load. | Jetson Nano with a USB UVC webcam. |
 
 Both camera paths process frames locally and discard them. Browser mode sends
 only normalized position, motion, and hand-raised events to the backend; video
@@ -57,7 +57,9 @@ Compose passes `MODE`, `CAMERA_DEVICE`, `CAMERA_FPS`, `INACTIVITY_TIMEOUT`,
 `GIFT_GAME_DURATION`, and `LOG_LEVEL` from `.env`. `HOST_BIND` controls the
 host bind address, and `INSTALL_CAMERA` is a build argument. The container
 port and database path are fixed at 5000 and `/app/data/christmas.db`.
-Camera processing defaults to 8 FPS.
+Camera processing defaults to 8 FPS. The startup script adds missing
+`.env` defaults without replacing existing settings, including for the older
+Docker Compose release shipped with some JetPack 4 images.
 
 ## Run on a Mac or PC
 
@@ -96,14 +98,24 @@ therefore not established.
 | `Right` / `C` | Move right / next option |
 | `Escape` / `D` | Pause or return, depending on the screen |
 
-## Raspberry Pi Setup
+## NVIDIA Jetson Nano Setup
+
+Use a 64-bit Ubuntu-based NVIDIA JetPack image for Jetson Nano (JetPack 4.6.x
+uses Ubuntu 18.04). The installer uses CPU-based OpenCV DNN inference; it does
+not require CUDA or the NVIDIA container runtime. JetPack/OS image
+compatibility and actual camera performance must be checked on the target Nano.
 
 1. Connect a USB UVC webcam and identify it with `v4l2-ctl --list-devices`.
-2. Copy the project to `/home/pi/christmas_station`.
+2. Copy the project to a directory in your Jetson user's home directory.
 3. Set `MODE=camera` and, if needed, set `CAMERA_DEVICE` in `.env`.
-4. Run `./scripts/install-rpi.sh`. It installs Docker, Compose, Chromium, and
-   camera tools and configures the backend and kiosk services.
-5. Reboot after installation. If you connect the camera later, restart the
+4. Run `./scripts/install-jetson.sh`. It installs Docker, Compose, Chromium,
+   and camera tools and configures the backend, GDM auto-login, and
+   desktop-session kiosk. The installer needs administrator approval once;
+   it does not disable the user's password or enable passwordless `sudo`.
+5. Reboot after installation. The installer configures GDM to log in as the
+   current user automatically and launches Chromium when the desktop session
+   starts. Chromium startup disables GNOME idle locking and X11 screen
+   blanking for the kiosk session. If you connect the camera later, restart the
    backend so Docker can map its device:
 
    ```bash
@@ -116,11 +128,15 @@ kiosk browser; this mode does not protect saved browser passwords with the
 desktop keyring.
 
 Check the backend with `curl http://127.0.0.1:5000/api/health` and the kiosk
-with `systemctl --user status christmas-kiosk.service` from the Pi desktop.
+with `systemctl --user status christmas-kiosk.service` from the Jetson desktop.
 
-Raspberry Pi OS, Docker, and kiosk startup have been set up previously, but
-camera tracking and performance still need verification with the actual webcam
-on the target Pi.
+The Jetson camera container now builds and reports the connected camera ready.
+Gesture accuracy, performance, clean-boot behavior, and reconnect recovery
+have not yet been verified on the target hardware. GDM currently has duplicate
+`[daemon]` sections, so automatic login needs to be normalized by rerunning
+the installer with administrator authorization, then rebooting.
+Automatic login removes the desktop password prompt after reboot; use a
+dedicated kiosk account and restrict physical access to the device.
 
 ## Development Checks
 
@@ -147,8 +163,8 @@ The diagnostic captures a frame in memory and does not save it.
 - Health check: `curl http://127.0.0.1:5000/api/health`
 - Container logs: `docker compose logs --tail=100`
 - Camera devices: `v4l2-ctl --list-devices` and `ls -l /dev/video*`
-- Pi backend logs: `journalctl -u christmas-backend.service`
-- Pi kiosk logs: `journalctl --user -u christmas-kiosk.service`
+- Jetson backend logs: `journalctl -u christmas-backend.service`
+- Jetson kiosk logs: `journalctl --user -u christmas-kiosk.service`
 
 If the camera is absent at startup, the backend can still run, but health
 reports it as unavailable. Connect the webcam and restart the backend. If the
@@ -160,7 +176,7 @@ page is blank, check the kiosk service and backend health endpoint.
 backend/       Flask API, app state, camera, score service, SQLite
 frontend/      Kiosk UI, Canvas scenes/game, camera pipeline, local assets/models
 tests/         Backend and camera unit tests
-scripts/       Raspberry Pi setup, start/stop, camera test, backup
+scripts/       Jetson setup, kiosk/start/stop, camera test, backup
 systemd/       Backend and kiosk service definitions
 docs/          Architecture, camera setup, folder structure, test notes
 data/          Local SQLite database and backups

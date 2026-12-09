@@ -9,6 +9,16 @@ if ! curl -fsS http://127.0.0.1:5000/api/health >/dev/null; then
   echo "Christmas Station backend is unavailable" >&2
   exit 1
 fi
+if command -v gsettings >/dev/null 2>&1; then
+  gsettings set org.gnome.desktop.session idle-delay 0
+  gsettings set org.gnome.desktop.screensaver lock-enabled false
+  gsettings set org.gnome.desktop.screensaver idle-activation-enabled false
+fi
+if [ "${XDG_SESSION_TYPE:-}" != "wayland" ] && command -v xset >/dev/null 2>&1; then
+  xset s off
+  xset s noblank
+  xset -dpms
+fi
 browser="$(command -v chromium || command -v chromium-browser || true)"
 if [ -z "$browser" ]; then
   echo "Chromium is not installed" >&2

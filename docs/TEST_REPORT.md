@@ -16,26 +16,29 @@ These are focused observations, not a complete automated or long-duration test
 suite. The 100-point game run is a single sample and does not prove every
 collision or scoring edge case.
 
-## Raspberry Pi Setup Evidence
+## Jetson Nano Setup Status
 
-Previous setup work reported Raspberry Pi OS, Docker, the backend health
-endpoint, and the Wayland/labwc Chromium kiosk service working on the Pi. This
-documents setup evidence, not a fresh verification in this documentation
-update.
+On 2026-12-09, the Jetson Nano was inspected over SSH and the camera backend
+was built and started on the target. Previous Raspberry Pi setup records are
+historical only and do not establish Jetson performance.
 
 | Check | Status |
 |---|---|
-| Pi OS, Docker, backend, and kiosk services | Previously reported running on the Pi. |
-| ARM64 OpenCV camera image/import smoke test | Previously reported successful. |
-| Physical webcam detection/tracking | Not verified; a webcam was not connected during the reported Pi setup. |
-| Raspberry Pi 3 camera performance | Not measured with the target camera. |
-| Reboot recovery and extended stability | Not tested. |
+| Target OS | NVIDIA L4T R32.7.6, Ubuntu 18.04, aarch64. |
+| Docker Compose | Camera configuration validated with Compose 1.17.1. |
+| ARM64 OpenCV camera image | Built successfully on the Jetson. |
+| Backend health | `/api/health` returned `status=ok`, `mode=camera`. |
+| Camera device/status | `/dev/video0` present; API reported camera `ready`. |
+| Physical webcam capture | One in-memory diagnostic frame read at 640×480; frame not saved. |
+| GDM automatic login and kiosk autostart | Not verified after reboot; duplicate `[daemon]` sections were found and need normalization. |
+| Jetson Nano camera performance | Not measured with the target camera. |
+| Gesture accuracy, reboot recovery, and extended stability | Not tested. |
 
 ## Not Verified in This Audit
 
 - Full backend unit-test suite.
 - Physical camera gesture accuracy across lighting and visitor distances.
-- 24-hour stability or CPU/memory profiling on Raspberry Pi 3.
+- 24-hour stability or CPU/memory profiling on Jetson Nano.
 - Strict no-outbound-network operation in Browser Mode. The bundled MediaPipe
   runtime contains a logging endpoint; invocation and payload are unverified.
 - Camera behavior after repeated device disconnect/reconnect cycles.

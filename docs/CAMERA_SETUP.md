@@ -35,9 +35,10 @@ MediaPipe face and hand models. If permission is denied, allow camera access
 for `127.0.0.1` in browser settings and retry. The preview shows locally drawn
 detection boxes and face position.
 
-### Camera Mode on Raspberry Pi
+### Camera Mode on NVIDIA Jetson Nano
 
-Use a USB UVC webcam and Raspberry Pi OS. The project expects `/dev/video0` by
+Use a USB UVC webcam and a 64-bit Ubuntu-based NVIDIA JetPack image (JetPack
+4.6.x for Nano uses Ubuntu 18.04). The project expects `/dev/video0` by
 default; find the actual path with:
 
 ```bash
@@ -46,19 +47,32 @@ ls -l /dev/video*
 ```
 
 Set `MODE=camera` and, if necessary, `CAMERA_DEVICE=/dev/videoN` in `.env`.
-Then run the existing installer and startup script:
+Then run the Jetson installer and startup script:
 
 ```bash
-./scripts/install-rpi.sh
+./scripts/install-jetson.sh
 ./scripts/start.sh
 ```
 
 The installer adds Docker, Compose, Chromium, and camera tools, then installs
-the backend and user kiosk services. It only creates a camera-mode `.env` when
-one does not already exist; an existing `.env` is preserved, so check its
-`MODE` before installation. The startup script maps the selected video device
-when it exists and builds camera dependencies. The Compose overlay maps only
-that video device and does not enable privileged mode.
+the backend service, configures GDM automatic login for the current user, and
+sets up desktop-session autostart for the kiosk.
+Run it as the intended kiosk user and approve its administrator prompts once;
+it does not configure passwordless `sudo`.
+The kiosk launcher reapplies GNOME idle/lock settings and disables X11 screen
+blanking and DPMS each time it starts.
+It only creates a camera-mode `.env` when one does not already exist; an
+existing `.env` is preserved, so check its `MODE` before installation. The
+startup script maps the selected video device when it exists and builds
+camera dependencies. The Compose overlay maps only that video device and does
+not enable privileged mode. OpenCV DNN inference remains CPU-based; CUDA and
+the NVIDIA container runtime are not currently used.
+
+The startup script adds missing `.env` defaults without changing existing
+values, which supports the older Docker Compose release on some JetPack 4
+images.
+Automatic login means anyone with physical access can use the logged-in
+desktop session; use a dedicated kiosk account and restrict physical access.
 
 After connecting a camera that was absent at startup, restart the backend to
 add the device mapping:
@@ -85,7 +99,7 @@ releases it without saving the frame.
 
 ## Resolution, Rate, and Gestures
 
-- Pi camera capture reads MJPEG at up to 25 FPS on a dedicated thread, keeping
+- Camera capture reads MJPEG at up to 25 FPS on a dedicated thread, keeping
   only the newest frame so slow inference cannot build a queue of stale frames.
   The mirrored 320×240 preview refreshes at up to 10 FPS.
 - Face detection runs on a 256×192 image at up to 8 FPS by default. Palm
@@ -94,7 +108,7 @@ releases it without saving the frame.
 - Browser processing uses 320×240 frames, sampled every 200 ms, with locally
   bundled MediaPipe models.
 - On standby, raising a hand starts Catch Santa's Gift immediately in Browser
-  and Raspberry Pi Camera modes.
+  and Jetson Camera modes.
 - In the menu, horizontal position preselects; holding a raised hand above the
   detected face for five seconds confirms.
 - After a game, the result screen shows the Top 5 and returns to standby after
@@ -121,11 +135,10 @@ payload contains has not been verified. Therefore a strict no-outbound-network
 guarantee for Browser Mode is not established.
 
 Face and hand detection can fail with very low light, backlighting, occlusion,
-or a small/distant face. On the tested Pi, face inference measured about 81 ms
-median and palm inference about 657 ms median in an isolated benchmark; full
-system performance varies with load and cooling. The Pi reported an active
-soft-temperature throttle at about 66°C, so fit a heatsink/fan and verify
-`vcgencmd get_throttled` reports no active throttle for best performance.
+or a small/distant face. Earlier isolated inference timings and thermal
+observations came from a Raspberry Pi and do not predict Jetson Nano
+performance. Measure camera accuracy, CPU/memory load, frame rate, and thermal
+behavior on the actual Jetson setup.
 
 ## Configuration Caveat
 
@@ -135,6 +148,6 @@ bind address and `INSTALL_CAMERA` is a build argument. `PORT` and
 `DATABASE_PATH` are fixed by the Compose file. Defaults are 8 FPS, a
 15-second inactivity timeout, a 30-second game duration, and INFO logging.
 
-For model details and licenses, see [Pi models](../backend/models/README.md),
+For model details and licenses, see [camera models](../backend/models/README.md),
 [browser models](../frontend/models/README.md), and
 [Local Face and Hand Detection](./OBJECT_DETECTION.md).

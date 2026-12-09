@@ -1,4 +1,4 @@
-# Raspberry Pi Detection Models
+# Camera Detection Models
 
 - `face_detection_yunet_2023mar.onnx` is the OpenCV Zoo YuNet face detector.
   Its MIT license is in `yunet-LICENSE`.

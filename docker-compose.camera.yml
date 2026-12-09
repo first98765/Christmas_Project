@@ -1,3 +1,5 @@
+version: "2.3"
+
 services:
   christmas-backend:
     build:
@@ -7,4 +9,4 @@ services:
     environment:
       MODE: camera
     devices:
-      - "${CAMERA_DEVICE:-/dev/video0}:${CAMERA_DEVICE:-/dev/video0}"
+      - "${CAMERA_DEVICE}:${CAMERA_DEVICE}"

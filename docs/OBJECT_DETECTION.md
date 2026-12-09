@@ -14,26 +14,27 @@ identifies people.
 - The frontend sends normalized position, motion, and raised/lowered events to
   the local backend. It does not send frame bytes.
 
-## Raspberry Pi Camera Mode
+## Jetson Nano Camera Mode
 
 - `backend/hardware/camera.py` captures a configured V4L2 device.
 - Frames are mirrored and resized to 320×240, then contrast enhanced.
 - OpenCV FaceDetectorYN uses the bundled YuNet model; OpenCV DNN runs the
   bundled MediaPipe palm detector.
 - Face processing is configured for up to 8 FPS by default; palm inference is
-  sampled less frequently and paused during gameplay to reduce Pi CPU load.
+  sampled less frequently and paused during gameplay to limit CPU load.
 - Face position and hand state are published as events; frames are discarded.
 
 On standby, a detected raised hand starts Catch Santa's Gift directly in
-Browser and Raspberry Pi Camera modes. In the menu, a raised hand held above
+Browser and Jetson Camera modes. In the menu, a raised hand held above
 the face for five seconds confirms a preselected option. After a game, the
 result screen shows the Top 5 and returns to standby after five seconds. Face
 position selects the left, center, or right screen region. See
 [Camera Setup](./CAMERA_SETUP.md) for user flow and diagnostics.
 
 Low light, backlighting, occlusion, or a small/distant face can reduce
-detection reliability. Raspberry Pi 3 camera accuracy and CPU/memory usage
-have not yet been measured with the target webcam.
+detection reliability. Jetson Nano camera accuracy and CPU/memory usage have
+not yet been measured with the target webcam. The current OpenCV DNN pipeline
+uses CPU inference; Jetson GPU acceleration is not configured.
 
 ## Privacy and Runtime Notes
 

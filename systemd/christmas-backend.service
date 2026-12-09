@@ -7,11 +7,11 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-WorkingDirectory=/home/pi/christmas_station
-ExecStart=/bin/bash /home/pi/christmas_station/scripts/start.sh
-ExecStop=/bin/bash /home/pi/christmas_station/scripts/stop.sh
+User=@SERVICE_USER@
+WorkingDirectory=@PROJECT_DIR@
+ExecStart=/bin/bash @PROJECT_DIR@/scripts/start.sh
+ExecStop=/bin/bash @PROJECT_DIR@/scripts/stop.sh
 TimeoutStartSec=300
-Restart=on-failure
 
 [Install]
 WantedBy=multi-user.target

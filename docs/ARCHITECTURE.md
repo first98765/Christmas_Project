@@ -12,12 +12,12 @@ SQLite stores players and game results.
 flowchart LR
   subgraph Inputs
     PC["Mac/PC webcam"]
-    PI["Pi USB UVC camera"]
+    JETSON["Jetson USB UVC camera"]
     KEYS["Keyboard fallback"]
   end
   subgraph LocalProcessing
     MP["Browser MediaPipe"]
-    CV["Pi OpenCV DNN"]
+    CV["Jetson OpenCV DNN"]
     UI["HTML/CSS/JavaScript UI"]
     CANVAS["Snow, wildlife, and game Canvas"]
   end
@@ -26,7 +26,7 @@ flowchart LR
   STATE["StateManager"]
   DB[("SQLite data/christmas.db")]
   PC --> MP
-  PI --> CV
+  JETSON --> CV
   MP -->|"position, motion, hand events"| API
   CV -->|"position, motion, hand events"| SSE
   KEYS --> UI
@@ -36,7 +36,7 @@ flowchart LR
   UI --> CANVAS
 ```
 
-The browser and Pi camera paths use local model files and do inference locally.
+The browser and Jetson camera paths use local model files and do inference locally.
 The application backend receives event metadata from Browser Mode, not video
 frames. No cloud vision inference service is used.
 
@@ -55,7 +55,7 @@ flowchart TD
   H --> I["Frontend controls, Santa overlay, wildlife, game"]
 ```
 
-In Pi Camera Mode, a dedicated reader continuously captures MJPEG frames at
+In Jetson Camera Mode, a dedicated reader continuously captures MJPEG frames at
 up to 25 FPS and replaces the shared frame with the newest image, avoiding
 stale-frame backlogs. The mirrored 320×240 preview refreshes at up to 10 FPS.
 Face detection uses 256×192 input and runs at up to 8 FPS by default; palm
@@ -132,7 +132,7 @@ stateDiagram-v2
 ```
 
 Santa visibility is an overlay state, separate from the main navigation state.
-In Browser and Raspberry Pi Camera modes, the home raised-hand gesture starts
+In Browser and Jetson Camera modes, the home raised-hand gesture starts
 the game directly. Mock Mode's A/Enter control opens the menu. On the menu
 screen, horizontal position selects a screen region and holding a raised hand
 for five seconds confirms. The result screen shows the Top 5 players and
@@ -200,9 +200,9 @@ The base Compose service runs the Python 3.11-slim image with Flask/Gunicorn,
 serves the frontend on container port 5000, binds the host port to
 `127.0.0.1:5000` by default, and mounts `./data`. It is not privileged.
 `docker-compose.camera.yml` adds OpenCV dependencies and maps the configured
-video device. The Raspberry Pi installer adds system packages, installs a
-system-level backend unit and a user-level Chromium kiosk unit, and arranges
-labwc startup.
+video device. The Jetson installer adds system packages, installs a
+system-level backend unit and a user-level Chromium kiosk unit, and configures
+desktop-session autostart.
 
 ## Security, Privacy, and Limitations
 
@@ -217,9 +217,10 @@ labwc startup.
   and what its payload contains have not been verified. Strict offline/no
   outbound network behavior is therefore not certified for Browser Mode.
 - Camera detection is configured at low frame rates to limit work. Actual
-  Raspberry Pi 3 CPU/memory performance and camera accuracy have not been
-  measured with the target webcam.
-- Missing/unavailable Pi camera devices are retried by the capture loop.
+  Jetson Nano CPU/memory performance and camera accuracy have not been
+  measured with the target webcam. The current OpenCV DNN path does not use
+  Jetson GPU acceleration.
+- Missing/unavailable Jetson camera devices are retried by the capture loop.
 
 ## Configuration Caveat
 

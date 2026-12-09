@@ -2,6 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cp -n .env.example .env 2>/dev/null || true
+while IFS='=' read -r key value; do
+  case "$key" in
+    ""|\#*) continue ;;
+  esac
+  if ! grep -q "^${key}=" .env; then
+    printf '%s=%s\n' "$key" "$value" >> .env
+  fi
+done < .env.example
 mode="$(sed -n 's/^MODE=//p' .env | tail -n 1)"
 camera_device="$(sed -n 's/^CAMERA_DEVICE=//p' .env | tail -n 1)"
 camera_device="${camera_device:-/dev/video0}"
