@@ -1,0 +1,9 @@
+.git
+.venv
+__pycache__
+*.pyc
+.vscode
+data/*.db-shm
+data/*.db-wal
+data/*.db
+data/backups/
